@@ -8,10 +8,11 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap, QPolygon
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QListView, QListWidget, QListWidgetItem, QMessageBox,
-    QPlainTextEdit, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QListView, QListWidget, QListWidgetItem, QMessageBox,
+    QPlainTextEdit, QProgressBar, QSizePolicy, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from recoverx.adb.deleted_items import DeletedItem, DeletedSource
@@ -35,6 +36,69 @@ SEARCH_INTRO = (
     "is no longer in the gallery is evidence of a deleted photo; copies of photos that still exist are hidden by "
     "default. Previews are small – the full-size photo cannot be rebuilt from them. App-private storage is not read.")
 MAX_GRID_ITEMS = 600  # icons shown in the grid; every file is still saved to disk
+TILE = 104  # grid thumbnail size in pixels
+SEGMENTS = (
+    ("deleted", "Deleted", "Evidence of deletion: copies kept in a trash / recycle bin, and previews whose photo is "
+                           "no longer in the gallery."),
+    ("unproven", "Not in gallery", "Images the gallery does not list (e.g. WhatsApp statuses never saved). Not proof "
+                                   "that anything was deleted."),
+    ("gallery", "In gallery", "Copies of photos that still exist on the phone."),
+    ("all", "All", "Everything the search kept."),
+)
+EMPTY_SEGMENT = {
+    "deleted": "No evidence of deleted photos was found in shared storage. Permanently deleted photos in internal "
+               "storage cannot be read over USB (see Device analysis).",
+    "unproven": "Nothing outside the gallery was found.",
+    "gallery": "No copies of gallery photos were found.",
+    "all": "The search kept no files.",
+}
+ANDROID_NOTICE = ("<b>USB reads files the phone still holds.</b> Permanently deleted files in internal storage are "
+                  "encrypted – <i>Device analysis</i> shows the phone's own answer. ⓘ")
+
+
+class ActivityLog(QPlainTextEdit):
+    """Session log (hidden by default); its newest line is mirrored in a one-line status label."""
+
+    def __init__(self, status: QLabel) -> None:
+        super().__init__()
+        self.setReadOnly(True)
+        self._status = status
+
+    def appendPlainText(self, text: str) -> None:  # noqa: N802 - Qt name
+        super().appendPlainText(text)
+        last = text.strip().splitlines()[-1] if text.strip() else ""
+        self._status.setText(last)
+        self._status.setToolTip(text)
+
+
+def _tile_icon(it) -> QIcon:
+    """The image itself for photos; a drawn tile (play symbol / type) for videos and other files."""
+    if it.kind == "photo":
+        pix = QPixmap(str(it.local_path))
+        if not pix.isNull():
+            return QIcon(pix.scaled(TILE, TILE, Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation))
+    pix = QPixmap(TILE, TILE)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(QColor("#232d3d"))
+    p.setPen(QColor("#2c3748"))
+    p.drawRoundedRect(1, 1, TILE - 2, TILE - 2, 10, 10)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#e07b39"))
+    if it.kind == "video":
+        c = TILE // 2
+        p.drawPolygon(QPolygon([QPoint(c - 12, c - 22), QPoint(c - 12, c + 10), QPoint(c + 16, c - 6)]))
+    p.setPen(QColor("#e6e9ef"))
+    font = p.font()
+    font.setPointSize(9)
+    font.setBold(True)
+    p.setFont(font)
+    p.drawText(pix.rect().adjusted(0, TILE // 2 + 14, 0, 0), Qt.AlignmentFlag.AlignHCenter,
+               (it.file_type or it.kind).upper())
+    p.end()
+    return QIcon(pix)
 
 
 def default_destination() -> Path:
@@ -54,9 +118,8 @@ def erase_text(it: DeletedItem, now: float | None = None) -> str:
 
 class AndroidPage(Page):
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__("Android Devices", "Detect devices with authorized USB debugging, copy shared-storage folders, "
-                                            "recover recently deleted items still kept in a trash, search for "
-                                            "deleted photos, and analyse what the phone allows.")
+        super().__init__("Android Devices", "Copy files from a phone with USB debugging, recover items still in its "
+                                            "trash, find deleted photos and check what the phone allows.")
         self.ctx = ctx
         self.devices: list[AndroidDevice] = []
         self.info: DeviceInfo | None = None
@@ -65,7 +128,10 @@ class AndroidPage(Page):
         self.search_result = None
 
         a = assess_android_adb()
-        self.body.addWidget(Banner("<b>What this can and cannot do.</b> " + " ".join(a.reasons)))
+        notice = Banner(ANDROID_NOTICE)
+        notice.setToolTip("\n\n".join(a.reasons))
+        self.body.addWidget(notice)
+        self.body.setSpacing(10)
 
         row = QHBoxLayout()
         left = Card("Connected devices")
@@ -86,7 +152,9 @@ class AndroidPage(Page):
         self.info_lbl = QLabel("Select an authorized device and read its info (requires an active case).")
         self.info_lbl.setWordWrap(True)
         left.layout_.addWidget(self.info_lbl)
-        row.addWidget(left, 2)
+        left.setMinimumWidth(300)
+        left.setMaximumWidth(400)
+        row.addWidget(left, 1)
 
         right = Card("Copy from phone")
         self.tabs = QTabWidget()
@@ -108,10 +176,23 @@ class AndroidPage(Page):
         right.layout_.addLayout(db)
         self.progress = QProgressBar()
         self.progress.setRange(0, 1)
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(6)
         right.layout_.addWidget(self.progress)
-        self.log = QPlainTextEdit()
-        self.log.setReadOnly(True)
-        self.log.setFixedHeight(80)
+        sr = QHBoxLayout()
+        self.status_lbl = muted("Ready.")
+        self.status_lbl.setWordWrap(False)
+        self.status_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # long paths: no resize
+        self.log_btn = QPushButton("Log ▾")
+        self.log_btn.setCheckable(True)
+        self.log_btn.setToolTip("Show every message of this session")
+        sr.addWidget(self.status_lbl, 1)
+        sr.addWidget(self.log_btn)
+        right.layout_.addLayout(sr)
+        self.log = ActivityLog(self.status_lbl)
+        self.log.setFixedHeight(96)
+        self.log.setVisible(False)
+        self.log_btn.toggled.connect(lambda on: (self.log.setVisible(on), self.log_btn.setText("Log ▴" if on else "Log ▾")))
         right.layout_.addWidget(self.log)
         row.addWidget(right, 3)
         self.body.addLayout(row, 1)
@@ -171,37 +252,62 @@ class AndroidPage(Page):
     def _search_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(muted(SEARCH_INTRO))
-        fl = QHBoxLayout()
-        fl.addWidget(QLabel("Show:"))
-        self.search_filter = QComboBox()
-        for label, key in (("Deleted (with evidence)", "deleted"), ("Not in gallery (no proof of deletion)", "unproven"),
-                           ("Still in gallery (existing photos)", "gallery"), ("Everything found", "all")):
-            self.search_filter.addItem(label, key)
-        self.search_filter.currentIndexChanged.connect(self._fill_search_grid)
-        fl.addWidget(self.search_filter, 1)
-        lay.addLayout(fl)
+        lay.setSpacing(8)
+        intro = muted("Trash, recycle bins, thumbnails and hidden caches – every image is checked against the gallery. ⓘ")
+        intro.setToolTip(SEARCH_INTRO)
+        lay.addWidget(intro)
+        seg = QHBoxLayout()
+        seg.setSpacing(6)
+        self.search_segments: dict[str, QPushButton] = {}
+        self._segment_group = QButtonGroup(w)
+        self._segment_group.setExclusive(True)
+        for key, label, tip in SEGMENTS:
+            b = QPushButton(label)
+            b.setObjectName("Segment")
+            b.setCheckable(True)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, k=key: self.set_search_filter(k))
+            self._segment_group.addButton(b)
+            self.search_segments[key] = b
+            seg.addWidget(b)
+        seg.addStretch(1)
+        lay.addLayout(seg)
+        self._search_key = "deleted"
+        self.search_segments["deleted"].setChecked(True)
+        self.search_stack = QStackedWidget()
         self.search_grid = QListWidget()
+        self.search_grid.setObjectName("Gallery")
         self.search_grid.setViewMode(QListView.ViewMode.IconMode)
-        self.search_grid.setIconSize(QSize(96, 96))
-        self.search_grid.setGridSize(QSize(118, 132))
+        self.search_grid.setIconSize(QSize(TILE, TILE))
+        self.search_grid.setGridSize(QSize(TILE + 22, TILE + 34))
         self.search_grid.setResizeMode(QListView.ResizeMode.Adjust)
         self.search_grid.setMovement(QListView.Movement.Static)
-        self.search_grid.setWordWrap(True)
-        self.search_grid.setMinimumHeight(180)
+        self.search_grid.setUniformItemSizes(True)
+        self.search_grid.setWordWrap(False)
+        self.search_grid.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.search_grid.setSpacing(4)
         self.search_grid.itemDoubleClicked.connect(
             lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.data(Qt.ItemDataRole.UserRole))))
-        lay.addWidget(self.search_grid, 1)
-        self.search_lbl = muted("Click “Search phone”. Previews of photos that are still in the gallery are kept apart.")
-        lay.addWidget(self.search_lbl)
+        self.search_grid.currentItemChanged.connect(self._show_search_item)
+        self.search_empty = QLabel("Click “Search phone” to look for deleted photos.")
+        self.search_empty.setObjectName("Muted")
+        self.search_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.search_empty.setWordWrap(True)
+        self.search_stack.addWidget(self.search_empty)
+        self.search_stack.addWidget(self.search_grid)
+        lay.addWidget(self.search_stack, 1)
+        self.search_detail = RichText("", max_height=58)
+        self.search_detail.setVisible(False)
+        lay.addWidget(self.search_detail)
         bb = QHBoxLayout()
         self.search_btn = QPushButton("Search phone")
         self.search_btn.setObjectName("Primary")
         self.search_btn.clicked.connect(self.search_photos)
+        self.search_lbl = muted("")
         self.open_search_btn = QPushButton("Open results folder")
         self.open_search_btn.clicked.connect(self.open_search_folder)
         bb.addWidget(self.search_btn)
-        bb.addStretch(1)
+        bb.addWidget(self.search_lbl, 1)
         bb.addWidget(self.open_search_btn)
         lay.addLayout(bb)
         return w
@@ -251,7 +357,8 @@ class AndroidPage(Page):
         self.info = None
         self.show_deleted([], searched=False)
         self.search_result = None
-        self.search_grid.clear()
+        self._update_segments()
+        self._fill_search_grid()
         self.analysis_lbl.setText("Click “Analyze device”.")
         self._update_buttons()
 
@@ -314,53 +421,74 @@ class AndroidPage(Page):
                 f"{len(items) - trash} in app recycle bins. Recover them before Android erases them. " + GALLERY_HINT)
         self._update_buttons()
 
+    @staticmethod
+    def _group(it) -> str:
+        return "gallery" if it.in_gallery is True else ("deleted" if it.evidence[1] else "unproven")
+
+    def set_search_filter(self, key: str) -> None:
+        self._search_key = key
+        self.search_segments[key].setChecked(True)
+        self._fill_search_grid()
+
+    def _update_segments(self) -> None:
+        counts = {"deleted": 0, "unproven": 0, "gallery": 0}
+        items = self.search_result.items if self.search_result is not None else []
+        for it in items:
+            counts[self._group(it)] += 1
+        counts["all"] = len(items)
+        for key, label, _tip in SEGMENTS:
+            self.search_segments[key].setText(f"{label}  {counts[key]}" if self.search_result is not None else label)
+
     def _fill_search_grid(self) -> None:
         self.search_grid.clear()
+        self.search_detail.setVisible(False)
         result = self.search_result
         if result is None:
+            self.search_empty.setText("Click “Search phone” to look for deleted photos.")
+            self.search_stack.setCurrentWidget(self.search_empty)
             return
-        key = self.search_filter.currentData()
-        shown = 0
-        for it in result.items:
-            evidence, status = it.evidence
-            group = "gallery" if it.in_gallery is True else ("deleted" if status else "unproven")
-            if key != "all" and group != key:
-                continue
-            if shown >= MAX_GRID_ITEMS:
-                break
-            pix = QPixmap(str(it.local_path)) if it.kind == "photo" else QPixmap()
-            icon = QIcon(pix.scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio,
-                                    Qt.TransformationMode.SmoothTransformation)) if not pix.isNull() else QIcon()
-            caption = it.app if not pix.isNull() else f"{it.app}\n{it.file_type.upper()}"
-            cell = QListWidgetItem(icon, caption)
+        key = self._search_key
+        chosen = [it for it in result.items if key == "all" or self._group(it) == key]
+        for it in chosen[:MAX_GRID_ITEMS]:
+            cell = QListWidgetItem(_tile_icon(it), it.app)
             cell.setData(Qt.ItemDataRole.UserRole, str(it.local_path))
-            size = f"{it.width}×{it.height} px · " if it.width else ""
-            cell.setToolTip(f"{evidence}\n{size}{human_size(it.size)} · {it.origin.label}\n"
-                            f"Phone: {it.remote_path}" + (f" at 0x{it.offset:X}" if it.offset is not None else "")
-                            + f"\nGallery check: {it.detail}\nDouble-click to open")
+            cell.setData(Qt.ItemDataRole.UserRole + 1, it)
+            cell.setToolTip(f"{it.evidence[0]}\nDouble-click to open")
             self.search_grid.addItem(cell)
-            shown += 1
+        if chosen:
+            self.search_stack.setCurrentWidget(self.search_grid)
+        else:
+            self.search_empty.setText(EMPTY_SEGMENT[key])
+            self.search_stack.setCurrentWidget(self.search_empty)
+
+    def _show_search_item(self, current, _previous=None) -> None:
+        it = current.data(Qt.ItemDataRole.UserRole + 1) if current is not None else None
+        if it is None:
+            self.search_detail.setVisible(False)
+            return
+        evidence, status = it.evidence
+        color = {"backup_available": "#4caf7d", "partially_recoverable": "#d9b44a"}.get(status or "", "#8b96a8")
+        size = f"{it.width}×{it.height} px · " if it.width else ""
+        where = it.remote_path + (f" (at 0x{it.offset:X})" if it.offset is not None else "")
+        self.search_detail.setText(
+            f"<span style='color:{color};font-weight:600'>{escape(evidence)}</span><br>"
+            f"<span style='color:#8b96a8'>{size}{human_size(it.size)} · {escape(it.origin.label)} · "
+            f"{escape(where)} · gallery check: {escape(it.detail)}</span>")
+        self.search_detail.setVisible(True)
 
     def show_search(self, result) -> None:
         self.search_result = result
-        groups = {"deleted": 0, "unproven": 0, "gallery": 0}
-        for it in result.items:
-            groups["gallery" if it.in_gallery is True else ("deleted" if it.evidence[1] else "unproven")] += 1
+        self._update_segments()
         self._fill_search_grid()
-        parts = [f"<b>{groups['deleted']} deleted</b> (trash copies and previews whose photo is gone)",
-                 f"{groups['unproven']} not in the gallery without proof of deletion",
-                 f"{groups['gallery']} copies of photos still in the gallery (hidden by default)"]
-        extra = []
+        notes = [f"Gallery: {result.gallery_photos:,} photo(s), {result.gallery_videos:,} video(s)"]
         if not result.index_available:
-            extra.append("The gallery list could not be read, so previews could not be checked against it.")
+            notes.append("gallery list unreadable – not compared")
         if result.duplicates:
-            extra.append(f"{result.duplicates} duplicate(s) skipped.")
+            notes.append(f"{result.duplicates} duplicate(s) skipped")
         if len(result.items) > MAX_GRID_ITEMS:
-            extra.append(f"The grid shows up to {MAX_GRID_ITEMS}; every file is in the results folder.")
-        self.search_lbl.setText(
-            f"Gallery: {result.gallery_photos} photo(s), {result.gallery_videos} video(s). Found: " + "; ".join(parts)
-            + ". Previews are small copies, not the full-size photos. " + " ".join(extra))
-        self.search_lbl.setToolTip(str(result.destination))
+            notes.append(f"grid shows {MAX_GRID_ITEMS} per view; all files are in the results folder")
+        self.search_lbl.setText(" · ".join(notes))
+        self.search_lbl.setToolTip("Previews are small copies, not the full-size photos.\n" + str(result.destination))
         self._update_buttons()
 
     def show_analysis(self, report) -> None:
@@ -377,7 +505,8 @@ class AndroidPage(Page):
     # ------------------------------------------------------------------ actions
     def refresh(self) -> None:
         loc = self.ctx.android.adb_location()
-        self.adb_lbl.setText(f"ADB: {loc}" if loc else "ADB not found - install Android SDK Platform-Tools or set the path in Settings.")
+        self.adb_lbl.setText("ADB: found ✓" if loc else "ADB not found - install Android SDK Platform-Tools or set the path in Settings.")
+        self.adb_lbl.setToolTip(str(loc) if loc else "")
 
     def refresh_devices(self) -> None:
         def done(devs: list[AndroidDevice]) -> None:

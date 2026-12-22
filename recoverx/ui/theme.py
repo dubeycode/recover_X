@@ -88,6 +88,14 @@ QScrollBar::handle:horizontal {{ background: {BORDER}; border-radius: 5px; min-w
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QToolTip {{ background: {CHARCOAL_2}; border: 1px solid {BORDER}; padding: 4px; }}
 QSplitter::handle {{ background: {BORDER}; }}
+QPushButton#Segment {{ background: {NAVY_2}; border: 1px solid {BORDER}; border-radius: 14px; padding: 5px 14px;
+    color: {MUTED}; }}
+QPushButton#Segment:checked {{ background: #3a2c22; border-color: {ACCENT}; color: {TEXT}; font-weight: 600; }}
+QPushButton#Segment:hover {{ color: {TEXT}; }}
+QListWidget#Gallery {{ background: {NAVY_2}; padding: 6px; }}
+QListWidget#Gallery::item {{ border-radius: 6px; padding: 4px; color: {MUTED}; }}
+QListWidget#Gallery::item:selected {{ background: #3a2c22; color: {TEXT}; }}
+QListWidget#Gallery::item:hover {{ background: {CHARCOAL_2}; }}
 QTabWidget::pane {{ border: 1px solid {BORDER}; border-radius: 6px; top: -1px; background: {CHARCOAL}; }}
 QTabBar::tab {{ background: {CHARCOAL_2}; color: {MUTED}; border: 1px solid {BORDER}; border-bottom: none;
     padding: 6px 14px; margin-right: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; }}

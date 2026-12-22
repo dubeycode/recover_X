@@ -167,8 +167,11 @@ def test_android_photo_search_and_device_analysis_tabs(app, data_dir, tmp_path, 
     _wait(app, page)
     assert not warnings, warnings
     assert page.search_grid.count() == 2  # trash copy + preview of a deleted photo; gallery copies hidden
-    assert "2 deleted" in page.search_lbl.text()
-    page.search_filter.setCurrentIndex(page.search_filter.findData("gallery"))
+    assert page.search_segments["deleted"].text().split() == ["Deleted", "2"]
+    assert page.search_segments["unproven"].text().endswith("1") and "Gallery: 1 photo" in page.search_lbl.text()
+    page.search_grid.setCurrentRow(0)
+    assert page.search_detail.isVisible() is False or "Deleted" in page.search_detail.text()
+    page.set_search_filter("gallery")
     assert page.search_grid.count() == 1
     page.analyze_device()
     _wait(app, page)

@@ -296,8 +296,11 @@ phone's gallery**, so photos the owner still has are not presented as deleted.
    - **Deleted (with evidence)** – shown by default: trash / recycle-bin copies (full files), and previews whose
      photo is **no longer in the gallery** (Android 10+ names each thumbnail after its photo's id, so this is exact).
    - **Not in gallery (no proof of deletion)** – e.g. WhatsApp statuses never saved; may never have been on the phone.
-   - **Still in gallery** – copies of photos that still exist; hidden unless you choose them in **Show**.
-3. Double-click a picture to open it, or **Open results folder**. `manifest.csv` lists every file with its evidence,
+   - **Still in gallery** – copies of photos that still exist.
+   The buttons **Deleted · Not in gallery · In gallery · All** above the pictures switch between these groups and
+   show how many each holds; **Deleted** is selected first.
+3. Click a picture to see its evidence, size, phone path and gallery check under the grid; double-click to open it,
+   or **Open results folder**. The newest message is shown at the bottom; **Log ▾** shows all messages. `manifest.csv` lists every file with its evidence,
    phone path, gallery check and SHA-256.
 
 Be honest with the owner: previews are **small** (usually 100–500 pixels); the full-size photo cannot be rebuilt
