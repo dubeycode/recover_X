@@ -1,0 +1,6 @@
+# Development only (not needed to run RecoverX)
+-r requirements.txt
+# Independent FAT implementation used to cross-check RecoverX on images it did not build itself
+# (tests/test_poc_deleted_recovery.py). pyfatfs' dependency "fs" still imports pkg_resources.
+pyfatfs==1.1.0
+setuptools<70

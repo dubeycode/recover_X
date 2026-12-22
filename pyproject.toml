@@ -1,0 +1,11 @@
+[project]
+name = "recoverx"
+version = "0.5.0"
+description = "Authorized Android data access and removable-storage recovery for Windows"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = ["ignore:.*pkg_resources.*:DeprecationWarning", "ignore:Deprecated call to `pkg_resources:DeprecationWarning"]

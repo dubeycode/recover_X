@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec
+# never commit customer data, images or recovered output
+recovered/
+output/
+*.img
+*.dd
+*.raw
+*.E01
+tools/adb.exe
+tools/*.dll

@@ -1,0 +1,6 @@
+# Runtime dependencies (kept minimal; each is justified in docs/ARCHITECTURE.md)
+PySide6>=6.7,<7        # desktop UI (Qt)
+Pillow>=10.4,<12       # full image decoding for JPEG/PNG validation and safe previews
+
+# Development / testing
+pytest>=8,<9
