@@ -13,10 +13,14 @@ from recoverx.analysis.feasibility import FeasibilityAssessment, assess_disk_ima
 from recoverx.core.config import AppConfig
 from recoverx.core.errors import OperationCancelled, RecoverXError, SourceError
 from recoverx.database.repository import Repository, utc_now
-from recoverx.engines.carving.carver import CarvedCandidate, CarveProgress, CarveSettings, SignatureCarver
+from recoverx.engines.carving.carver import (
+    CarvedCandidate, CarveProgress, CarveSettings, CarveStats, SignatureCarver,
+)
 from recoverx.engines.carving.types import FileType
 from recoverx.engines.filesystem.partition_analyzer import analyze_partitions
 from recoverx.security.authorization import require_authorized_case
+from recoverx.services import source_identity
+from recoverx.services.session import close_interrupted
 from recoverx.sources.base import ByteSource, ExtentSource, SliceSource
 from recoverx.sources.disk_image import DiskImageSource
 from recoverx.utils.cancel import NEVER, CancelToken
@@ -71,6 +75,7 @@ class ScanService:
     def __init__(self, repo: Repository, config: AppConfig) -> None:
         self.repo = repo
         self.config = config
+        close_interrupted(repo)
 
     # ------------------------------------------------------------ sources
     def register_image_source(
@@ -92,6 +97,7 @@ class ScanService:
             digest = sha256_source(
                 src, progress=(lambda d, t: progress(RegisterProgress("Hashing source (SHA-256)", d, t))) if progress else None,
                 cancel=cancel)
+            identity = source_identity.fingerprint(src)
         fs = ", ".join(parts.filesystems) or None
         partitions = [asdict(p) for p in parts.partitions]
         metadata = {
@@ -102,9 +108,10 @@ class ScanService:
         with self.repo.transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO sources(case_id, source_type, source_path, source_size, source_hash, filesystem_type,
-                   partition_scheme, feasibility_label, metadata_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                   partition_scheme, feasibility_label, metadata_json, created_at, fingerprint_json)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                 (case_id, "disk_image", str(Path(image_path).resolve()), meta.size_bytes, digest, fs, parts.scheme,
-                 feas.label.value, json.dumps(metadata), utc_now()),
+                 feas.label.value, json.dumps(metadata), utc_now(), json.dumps(identity)),
             )
             sid = int(cur.lastrowid)
             self.repo.add_audit(conn, case_id, "source_registered", self.config.operator_name,
@@ -153,13 +160,12 @@ class ScanService:
             scan_id = int(cur.lastrowid)
             self.repo.add_audit(conn, case_id, "scan_started", self.config.operator_name, {"scan_id": scan_id, **params})
 
-        status, error, stats = "failed", None, None
+        status, error, stats = "failed", None, CarveStats()
         count = 0
         index_to_id: dict[int, int] = {}
         try:
             with DiskImageSource(src_row["source_path"]) as src, self.repo.finding_writer(scan_id) as writer:
-                if src.size != src_row["source_size"]:
-                    raise SourceError("Image size differs from the registered source; register it again.")
+                source_identity.verify(self.repo, src_row, src, cancel=cancel)
 
                 def store(c: CarvedCandidate) -> None:
                     nonlocal count
@@ -176,7 +182,7 @@ class ScanService:
                         on_finding({"id": fid, "filename": name, "file_type": c.file_type.value, "offset": c.offset,
                                     "size": c.length, "status": c.validation.status.value})
 
-                stats = SignatureCarver(settings).carve(src, store, progress=progress, cancel=cancel)
+                SignatureCarver(settings).carve(src, store, progress=progress, cancel=cancel, stats=stats)
             status = "completed"
         except OperationCancelled:
             status = "cancelled"
@@ -188,18 +194,18 @@ class ScanService:
 
         by_status = {r["validation_status"]: r["n"] for r in self.repo.query(
             "SELECT validation_status, COUNT(*) n FROM findings WHERE scan_id=? GROUP BY validation_status", (scan_id,))}
-        bytes_scanned = stats.bytes_scanned if stats else 0
+        bytes_scanned = stats.bytes_scanned
         with self.repo.transaction() as conn:
             conn.execute(
                 """UPDATE scans SET status=?, completed_at=?, bytes_scanned=?, findings_count=?, rejected_signatures=?,
                    embedded_skipped=?, error_message=? WHERE id=?""",
-                (status, utc_now(), bytes_scanned, count, stats.rejected_signatures if stats else 0,
-                 stats.embedded_skipped if stats else 0, error, scan_id),
+                (status, utc_now(), bytes_scanned, count, stats.rejected_signatures,
+                 stats.embedded_skipped, error, scan_id),
             )
             self.repo.add_audit(conn, case_id, f"scan_{status}", self.config.operator_name,
                                 {"scan_id": scan_id, "findings": count, "error": error})
-        return ScanSummary(scan_id, status, bytes_scanned, count, stats.rejected_signatures if stats else 0,
-                           stats.embedded_skipped if stats else 0, by_status, error)
+        return ScanSummary(scan_id, status, bytes_scanned, count, stats.rejected_signatures,
+                           stats.embedded_skipped, by_status, error)
 
     def list_scans(self, case_id: int | None = None) -> list[dict]:
         sql = """SELECT s.*, c.case_number, src.source_path FROM scans s JOIN cases c ON c.id=s.case_id

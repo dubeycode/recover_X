@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from recoverx.core.errors import AuthorizationError, RecoverXError
 from recoverx.database.repository import Repository, utc_now
@@ -61,7 +61,7 @@ class CaseService:
         if not authorized_by or not authorization_scope:
             raise AuthorizationError("Record who authorized the work and the permitted scope.")
         now = utc_now()
-        day = datetime.now(timezone.utc).strftime("%Y%m%d")
+        day = datetime.now(UTC).strftime("%Y%m%d")
         with self.repo.transaction() as conn:
             n = conn.execute("SELECT COUNT(*) FROM cases WHERE case_number LIKE ?", (f"RX-{day}-%",)).fetchone()[0]
             number = f"RX-{day}-{n + 1:04d}"

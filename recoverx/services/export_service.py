@@ -18,7 +18,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from recoverx.adb.deep_scan import DeepScanResult
@@ -33,7 +33,7 @@ from recoverx.services.scan_service import finding_source
 from recoverx.sources.base import ByteSource
 from recoverx.sources.disk_image import DiskImageSource
 from recoverx.utils.cancel import NEVER, CancelToken
-from recoverx.utils.paths import create_unique_dir, is_within, open_new_file, same_volume
+from recoverx.utils.paths import create_unique_dir, is_within, open_new_file, require_space, same_volume
 
 log = logging.getLogger(__name__)
 
@@ -94,6 +94,8 @@ class ExportService:
         if len(rows) != len(set(finding_ids)):
             raise ExportError("Some selected findings do not belong to the active case.")
         self.check_destination(dest_parent, sorted({r["source_path"] for r in rows}))
+
+        require_space(dest_parent, sum(r["file_size"] or 0 for r in rows if r["content_hash"]))
 
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         dest = create_unique_dir(dest_parent, f"RecoverX_{rows[0]['case_number']}_{stamp}")
@@ -273,7 +275,7 @@ class ExportService:
                                  "by_source": by_source, "errors": result.errors[:20]})
 
         def utc(ts: int | None) -> str:
-            return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if ts else ""
+            return datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d %H:%M:%S") if ts else ""
 
         rows = [[f.item.source.label, f.item.original_name, f.item.remote_path,
                  str(f.local_path.relative_to(result.destination)), f.size, f.sha256,

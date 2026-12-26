@@ -7,7 +7,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class Repository:
@@ -34,6 +34,7 @@ class Repository:
         conn = sqlite3.connect(self.db_path, timeout=30, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA synchronous=NORMAL")  # safe with WAL: a power cut can only undo the last commits
         try:
             yield conn
         finally:
@@ -77,26 +78,18 @@ class Repository:
 
     # --------------------------------------------------------------- findings
     @contextmanager
-    def finding_writer(self, scan_id: int) -> Iterator["FindingWriter"]:
+    def finding_writer(self, scan_id: int) -> Iterator[FindingWriter]:
         with self.connect() as conn:
-            writer = FindingWriter(conn, scan_id)
-            try:
-                yield writer
-            finally:
-                writer.flush()
+            yield FindingWriter(conn, scan_id)
 
 
 class FindingWriter:
-    """Holds one connection for a scan's lifetime and commits in small batches,
-    so partial results survive cancellation or a crash."""
-
-    BATCH = 50
+    """Holds one connection for a scan's lifetime. Every result is committed at once: it survives a crash, and the
+    database is never locked for other parts of the program while a long scan finds nothing."""
 
     def __init__(self, conn: sqlite3.Connection, scan_id: int) -> None:
         self.conn = conn
         self.scan_id = scan_id
-        self._pending = 0
-        self.conn.execute("BEGIN")
 
     def add(self, *, filename: str, extension: str, file_type: str, offset: int, size: int, status: str,
             detail: str, end_found: bool, duplicate_of: int | None, content_hash: str) -> int:
@@ -107,13 +100,9 @@ class FindingWriter:
             (self.scan_id, filename, extension, file_type, offset, size, status, detail, int(end_found),
              duplicate_of, content_hash, utc_now()),
         )
-        self._pending += 1
-        if self._pending >= self.BATCH:
-            self.flush()
-            self.conn.execute("BEGIN")
         return int(cur.lastrowid)
 
-    def add_candidate(self, c: "RecoveryCandidate", *, duplicate_of: int | None = None) -> int:
+    def add_candidate(self, c: RecoveryCandidate, *, duplicate_of: int | None = None) -> int:
         """Store a recovery-engine candidate with every field of the result model."""
         cur = self.conn.execute(
             """INSERT INTO findings(scan_id, filename, extension, file_type, source_offset, file_size,
@@ -130,13 +119,4 @@ class FindingWriter:
              c.completeness.value, c.recovery_status.value, int(c.preview_available), c.failure_reason,
              c.storage_source, json.dumps(c.extents) if c.extents else None, json.dumps(c.metadata, default=str)),
         )
-        self._pending += 1
-        if self._pending >= self.BATCH:
-            self.flush()
-            self.conn.execute("BEGIN")
         return int(cur.lastrowid)
-
-    def flush(self) -> None:
-        if self.conn.in_transaction:
-            self.conn.execute("COMMIT")
-        self._pending = 0

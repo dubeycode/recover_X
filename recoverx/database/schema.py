@@ -143,6 +143,22 @@ MIGRATIONS: list[str] = [
     ALTER TABLE findings ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}';
     ALTER TABLE scans ADD COLUMN stats_json TEXT NOT NULL DEFAULT '{}';
     """,
+    # --- version 4: source identity, scan sessions and checkpoints -------------
+    # Older scans keep an empty session_state; fingerprint_json is filled in on the next scan of an older source.
+    # owner names the running program (process number and start time), so a crash can be told from a running scan.
+    """
+    ALTER TABLE sources ADD COLUMN fingerprint_json TEXT;
+    ALTER TABLE scans ADD COLUMN session_state TEXT NOT NULL DEFAULT '';
+    ALTER TABLE scans ADD COLUMN owner TEXT;
+    CREATE TABLE scan_checkpoints (
+        scan_id     INTEGER PRIMARY KEY REFERENCES scans(id),
+        state_json  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    );
+    CREATE INDEX idx_sources_case ON sources(case_id);
+    CREATE INDEX idx_scans_case ON scans(case_id);
+    CREATE INDEX idx_exports_case ON exports(case_id);
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
