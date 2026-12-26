@@ -8,7 +8,8 @@ Phone-recovery tools run this kind of scan when the phone is not rooted. What it
   MediaProvider names a thumbnail after the media id (``Pictures/.thumbnails/<id>.jpg``), so this is exact.
 - Thumbnail databases (``.thumbdata*``, Android 9 and older): each preview sits at ``id * 10000 + 13``.
 - Every other hidden file in shared storage (for example WhatsApp ``.Shared`` and ``.Statuses``): complete media
-  files are kept as they are, and other files are searched for embedded JPEG/PNG images.
+  files are kept as they are, and other (container) files are carved for embedded images (JPEG/PNG), videos
+  (MP4/MOV/3GP), audio (M4A/WAV) and PDF documents.
 
 Everything found is compared with the gallery: images by a perceptual fingerprint (dHash) against the gallery's own
 thumbnails, videos by size and SHA-256. Copies of what is still in the gallery are kept apart, so the result shows
@@ -82,6 +83,17 @@ ANDROID_10 = 29
 _SKIP_FOLDERS = {".links", ".stickerthumbs"}
 _SKIP_NAMES = {".nomedia", ".database_uuid"}
 _THUMB_DIRS = {"pictures": "images", "movies": "videos"}  # Android 10+: <dir>/.thumbnails/<id>.jpg
+
+# File types carved out of container files (app caches, thumbnail databases, temp blobs) in shared storage.
+# Images are fingerprinted and matched against the gallery; videos, audio and documents are kept as found.
+_IMAGE_TYPES = (FileType.JPEG, FileType.PNG)
+_CONTAINER_CARVE_TYPES = (FileType.JPEG, FileType.PNG, FileType.MP4, FileType.PDF, FileType.WAV)
+_AUDIO_EXT = {"m4a", "m4b", "wav", "amr", "aac", "ogg", "mp3"}  # MP4 carver also yields .m4a audio
+
+
+def _carved_kind(ext: str, ft: FileType) -> str:
+    """Media category of a carved candidate, refined by its real extension (an .m4a is audio, not video)."""
+    return "audio" if ext.lower() in _AUDIO_EXT else ft.kind
 _ROW = re.compile(r"^Row: \d+ _id=(\d+), _size=(\d+|NULL), _data=(.*)$")
 _LEGACY_ROW = re.compile(r"^Row: \d+ (?:image|video)_id=(\d+), _data=(.*)$")
 _APPS = {"com.whatsapp": "WhatsApp", "com.whatsapp.w4b": "WA Business", "org.telegram.messenger": "Telegram"}
@@ -286,6 +298,8 @@ def sniff(head: bytes) -> tuple[str, str] | None:
         return "audio", "wav"
     if head[:5] == b"%PDF-":
         return "document", "pdf"
+    if head[:11].upper() == b"BEGIN:VCARD":
+        return "contact", "vcf"
     return None
 
 
@@ -320,6 +334,18 @@ def _too_plain(h: int) -> bool:
 
 
 # --------------------------------------------------------------------------------------------- results
+#: What a find is, in the order it is shown; the label is also the folder name used when finds are saved.
+CATEGORIES = {"photo": "Photos", "video": "Videos", "audio": "Audio", "document": "Documents", "contact": "Contacts",
+              "other": "Other files"}
+# Only for files whose content was not recognised (e.g. a Word file in the trash): sorted by their name.
+_CATEGORY_BY_EXT = {
+    **dict.fromkeys(("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "csv", "epub"),
+                    "document"),
+    **dict.fromkeys(("mp3", "aac", "flac", "opus", "wma"), "audio"),
+    **dict.fromkeys(("avi", "wmv", "mpg", "mpeg"), "video"),
+}
+
+
 @dataclass
 class FoundItem:
     origin: Origin
@@ -346,6 +372,19 @@ class FoundItem:
         if self.origin is Origin.DELETED_PREVIEW:
             return "Deleted - only a small preview survives (its photo is no longer on the phone)", "partially_recoverable"
         return "Not in the gallery - no proof it was deleted (may be chat/app media never saved)", None
+
+    @property
+    def category(self) -> str:
+        """Key of ``CATEGORIES``: by content; by file name only when the content was not recognised."""
+        if self.kind in CATEGORIES:
+            return self.kind
+        return _CATEGORY_BY_EXT.get(self.local_path.suffix.lstrip(".").casefold(), "other")
+
+    @property
+    def type_label(self) -> str:
+        """Short type for captions: PDF, MP4, DOCX…"""
+        ext = self.file_type if self.file_type not in ("", "?") else self.local_path.suffix.lstrip(".")
+        return ext.upper() or "FILE"
 
     @property
     def app(self) -> str:
@@ -530,7 +569,7 @@ class DeepScanner:
         result.errors.extend(errors)
         result.copied = len(local)
         seen: set[str] = set()
-        carver = SignatureCarver(CarveSettings(file_types=(FileType.JPEG, FileType.PNG)))
+        carver = SignatureCarver(CarveSettings(file_types=_CONTAINER_CARVE_TYPES))
         video_sizes: dict[int, list[MediaEntry]] = {}
         for entry in index.videos.values():
             if entry.size:
@@ -664,29 +703,42 @@ class DeepScanner:
                     result.duplicates += 1
                     continue
                 data = src.read_at(c.offset, c.length)
-                fp = fingerprint(data)
-                if fp is None or min(fp[0], fp[1]) < MIN_IMAGE_SIDE:
-                    result.too_small += 1
-                    continue
-                seen.add(c.sha256)
-                in_gallery, detail = _compare(fp, gallery)
+                ext = c.extension
+                is_image = c.file_type in _IMAGE_TYPES
+                partial = c.validation.status is ValidationStatus.PARTIALLY_VALID
                 origin = cand.origin
-                if cand.origin is Origin.THUMBNAIL_DATABASE and (c.offset - THUMBDATA_HEADER) % THUMBDATA_RECORD == 0:
-                    media_id = (c.offset - THUMBDATA_HEADER) // THUMBDATA_RECORD
-                    if index.available and index.has(media_id):
-                        in_gallery, detail = True, f"Preview of gallery item #{media_id}"
-                    elif index.available:
-                        in_gallery, detail = False, f"Its photo (media id {media_id}) is no longer on the phone"
-                        origin = Origin.DELETED_PREVIEW
+                if is_image:
+                    fp = fingerprint(data)
+                    if fp is None or min(fp[0], fp[1]) < MIN_IMAGE_SIDE:
+                        result.too_small += 1
+                        continue
+                    in_gallery, detail = _compare(fp, gallery)
+                    width, height = fp[0], fp[1]
+                    kind = "photo"
+                    if cand.origin is Origin.THUMBNAIL_DATABASE and (c.offset - THUMBDATA_HEADER) % THUMBDATA_RECORD == 0:
+                        media_id = (c.offset - THUMBDATA_HEADER) // THUMBDATA_RECORD
+                        if index.available and index.has(media_id):
+                            in_gallery, detail = True, f"Preview of gallery item #{media_id}"
+                        elif index.available:
+                            in_gallery, detail = False, f"Its photo (media id {media_id}) is no longer on the phone"
+                            origin = Origin.DELETED_PREVIEW
+                else:  # video, audio or document carved from inside a container file: kept as found, not compared
+                    kind = _carved_kind(ext, c.file_type)
+                    width = height = 0
+                    in_gallery = None
+                    detail = f"{c.file_type.label} recovered from inside {cand.original_name}"
+                    if partial:
+                        detail += " (may be incomplete: trailing bytes could belong to other data)"
+                seen.add(c.sha256)
                 top = IN_GALLERY_DIR if in_gallery is True else NOT_IN_GALLERY_DIR
-                stem = cand.original_name.lstrip(".").rsplit(".", 1)[0] or "image"
+                stem = cand.original_name.lstrip(".").rsplit(".", 1)[0] or kind
                 out_dir = _local_dir(dest / top / origin.folder, cand.folder)
                 out_dir.mkdir(parents=True, exist_ok=True)
-                out, fh = open_new_file(out_dir, f"{stem}_{c.offset:08X}.{c.file_type.extension}")
+                out, fh = open_new_file(out_dir, f"{stem}_{c.offset:08X}.{ext}")
                 with fh:
                     fh.write(data)
-                result.items.append(FoundItem(origin, cand.remote_path, c.offset, out, "photo", c.file_type.extension,
-                                              len(data), c.sha256, in_gallery, detail, fp[0], fp[1]))
+                result.items.append(FoundItem(origin, cand.remote_path, c.offset, out, kind, ext,
+                                              len(data), c.sha256, in_gallery, detail, width, height))
                 kept += 1
         return kept
 

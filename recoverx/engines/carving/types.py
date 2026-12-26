@@ -24,6 +24,12 @@ class FileType(str, Enum):
         return {"jpeg": "JPEG image", "png": "PNG image", "pdf": "PDF document", "zip": "ZIP archive / Office document",
                 "mp4": "MP4 / MOV video", "wav": "WAV audio"}[self.value]
 
+    @property
+    def kind(self) -> str:
+        """Media category used in results (photo | video | audio | document | archive)."""
+        return {"jpeg": "photo", "png": "photo", "pdf": "document", "zip": "archive",
+                "mp4": "video", "wav": "audio"}[self.value]
+
     @classmethod
     def from_extension(cls, ext: str) -> FileType | None:
         """File type implied by a file-name extension (from filesystem metadata), if any carver handles it."""
