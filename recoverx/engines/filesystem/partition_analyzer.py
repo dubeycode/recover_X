@@ -1,7 +1,7 @@
 """Identify the partition scheme (MBR / GPT / none) and file-system types.
 
-This only *identifies* layouts from documented on-disk signatures; it does not
-yet parse directory entries (FAT32/exFAT parsing is planned for milestone 5).
+This only *identifies* layouts from documented on-disk signatures. The records
+inside a filesystem are read by the parsers in ``fat``, ``exfat`` and ``ext4``.
 Assumes 512-byte logical sectors, which is standard for SD cards and USB media.
 """
 

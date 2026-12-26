@@ -27,10 +27,12 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
-from recoverx.engines.allocation import Region, RegionKind, clip_to_source, regions_from_units
-from recoverx.engines.filesystem.common import FsEntry, FsError, Volume, ceil_div
+from recoverx.engines.allocation import (
+    Region, RegionKind, Run, bitmap_runs, ceil_div, clip_to_source, regions_from_units,
+)
+from recoverx.engines.filesystem.common import RECORD_ERRORS, FsEntry, FsError, Volume
 from recoverx.sources.base import ByteSource
 
 MAGIC = 0xEF53
@@ -43,15 +45,34 @@ S_IFMT, S_IFREG, S_IFDIR = 0xF000, 0x8000, 0x4000
 ROOT_INODE = 2
 MAX_DEPTH = 64
 MAX_EXTENT_DEPTH = 5
+MAX_DIR_BYTES = 256 << 20  # far above any real folder; a damaged size must not load the whole volume into memory
+MAX_BITMAP_BYTES = 512 << 20  # 16 TiB with 4 KiB blocks
+
+BlockRun = tuple[int, int, int]  # logical block, physical block, number of blocks
 
 
 def _ts(sec: int) -> str | None:
     if sec == 0:
         return None
     try:
-        return datetime.fromtimestamp(sec, tz=timezone.utc).isoformat(sep=" ")
+        return datetime.fromtimestamp(sec, tz=UTC).isoformat(sep=" ")
     except (OverflowError, OSError, ValueError):
         return None
+
+
+def _set_bits(bitmap: bytearray, first: int, count: int) -> None:
+    """Set ``count`` bits from bit ``first`` on (least significant bit first), ignoring what lies outside."""
+    start, end = max(0, first), min(first + count, len(bitmap) * 8)
+    while start < end and start % 8:
+        bitmap[start // 8] |= 1 << start % 8
+        start += 1
+    whole = (end - start) // 8
+    if whole > 0:
+        bitmap[start // 8 : start // 8 + whole] = b"\xff" * whole
+        start += whole * 8
+    while start < end:
+        bitmap[start // 8] |= 1 << start % 8
+        start += 1
 
 
 class Ext4Volume(Volume):
@@ -68,6 +89,9 @@ class Ext4Volume(Volume):
         if log_bs > 6 or self.blocks_per_group == 0 or self.inodes_per_group == 0 or self.inode_size < 128:
             raise FsError("implausible ext superblock values")
         self.block_size = 1024 << log_bs
+        if (self.blocks_per_group % 8 or self.blocks_per_group > 8 * self.block_size
+                or self.inodes_per_group > 8 * self.block_size or self.inode_size > self.block_size):
+            raise FsError("implausible ext block group or inode size")
         self.is64 = bool(self.incompat & INCOMPAT_64BIT)
         blocks_hi = struct.unpack_from("<I", sb, 0x150)[0] if self.is64 else 0
         self.blocks_count = blocks_lo | blocks_hi << 32
@@ -82,6 +106,8 @@ class Ext4Volume(Volume):
         if self.incompat & INCOMPAT_META_BG:
             raise FsError("ext4 meta_bg layout is not supported yet")
         self.groups = ceil_div(self.blocks_count - self.first_data_block, self.blocks_per_group)
+        if self.groups <= 0 or self.groups * self.blocks_per_group // 8 > MAX_BITMAP_BYTES:
+            raise FsError("implausible ext block count")
         gdt = source.read_at(self._block_off(self.first_data_block + 1), self.groups * self.desc_size)
         if len(gdt) < self.groups * self.desc_size:
             raise FsError("group descriptor table cut off")
@@ -106,29 +132,18 @@ class Ext4Volume(Volume):
 
     def _load_block_bitmap(self) -> bytearray:
         bpg = self.blocks_per_group
-        out = bytearray(ceil_div(self.groups * bpg, 8))
-        meta = self._metadata_blocks()
+        out = bytearray(self.groups * bpg // 8)
         for g, desc in enumerate(self._groups):
             if desc["flags"] & BG_BLOCK_UNINIT:
-                chunk = bytes(bpg // 8)  # never initialised: free except metadata (marked below)
-            else:
-                chunk = self.source.read_at(self._block_off(desc["block_bitmap"]), bpg // 8)
-                chunk = chunk.ljust(bpg // 8, b"\xff")
-            out[g * bpg // 8 : (g + 1) * bpg // 8] = chunk
-        for b in meta:
-            i = b - self.first_data_block
-            if 0 <= i < len(out) * 8:
-                out[i // 8] |= 1 << (i % 8)
-        return out
-
-    def _metadata_blocks(self) -> set[int]:
-        blocks: set[int] = set()
+                continue  # never initialised: free except metadata (marked below)
+            chunk = self.source.read_at(self._block_off(desc["block_bitmap"]), bpg // 8)
+            out[g * bpg // 8 : (g + 1) * bpg // 8] = chunk.ljust(bpg // 8, b"\xff")
         itable_blocks = ceil_div(self.inodes_per_group * self.inode_size, self.block_size)
-        for d in self._groups:
-            blocks.add(d["block_bitmap"])
-            blocks.add(d["inode_bitmap"])
-            blocks.update(range(d["inode_table"], d["inode_table"] + itable_blocks))
-        return blocks
+        for desc in self._groups:
+            for block, count in ((desc["block_bitmap"], 1), (desc["inode_bitmap"], 1),
+                                 (desc["inode_table"], itable_blocks)):
+                _set_bits(out, block - self.first_data_block, count)
+        return out
 
     def _inode_bitmap(self, g: int) -> bytes:
         return self.source.read_at(self._block_off(self._groups[g]["inode_bitmap"]), ceil_div(self.inodes_per_group, 8))
@@ -148,93 +163,143 @@ class Ext4Volume(Volume):
         return bool(bm[idx // 8] >> (idx % 8) & 1) if idx // 8 < len(bm) else False
 
     # --------------------------------------------------------- block mapping
-    def _extents(self, iblock: bytes, depth_left: int = MAX_EXTENT_DEPTH) -> tuple[list[tuple[int, int, int]], str]:
-        """Leaf extents (logical block, physical block, count) of an extent tree node."""
-        magic, entries, _max, depth = struct.unpack_from("<HHHH", iblock, 0)
+    def _inside(self, block: int, count: int = 1) -> bool:
+        return self.first_data_block <= block and block + count <= self.blocks_count
+
+    def _extents(self, node: bytes, visited: set[int], depth: int | None = None) -> tuple[list[BlockRun], str]:
+        """Leaf extents (logical block, physical block, count) of an extent tree node.
+
+        ``depth`` is what the parent node says about this one. A child must be exactly one level lower and every node
+        is read once, so a damaged tree cannot send the parser round in circles.
+        """
+        if len(node) < 12:
+            return [], "extent node cut off"
+        magic, entries, _max, node_depth = struct.unpack_from("<HHHH", node, 0)
         if magic != EXT_MAGIC:
             return [], "no extent header"
+        if node_depth > MAX_EXTENT_DEPTH or (depth is not None and node_depth != depth):
+            return [], "extent tree has an impossible depth"
         if entries == 0:
             return [], "extent tree empty (cleared on deletion)"
-        out: list[tuple[int, int, int]] = []
+        out: list[BlockRun] = []
         for k in range(entries):
-            e = iblock[12 + k * 12 : 24 + k * 12]
+            e = node[12 + k * 12 : 24 + k * 12]
             if len(e) < 12:
                 return out, "extent node cut off"
-            if depth == 0:
+            if node_depth == 0:
                 lblk, length, hi, lo = struct.unpack_from("<IHHI", e, 0)
                 if length > 32768:
-                    length -= 32768  # uninitialised (preallocated) extent: reads as zeros
-                out.append((lblk, lo | hi << 32, length))
+                    continue  # preallocated but never written: the file reads as zeros there, not as these blocks
+                block = lo | hi << 32
+                if not length or not self._inside(block, length):
+                    return out, f"extent points outside the filesystem (block {block}, {length} blocks)"
+                out.append((lblk, block, length))
             else:
-                if depth_left == 0:
-                    return out, "extent tree too deep"
                 _lblk, leaf_lo, leaf_hi = struct.unpack_from("<IIH", e, 0)
-                child = self.source.read_at(self._block_off(leaf_lo | leaf_hi << 32), self.block_size)
-                sub, problem = self._extents(child, depth_left - 1)
+                child = leaf_lo | leaf_hi << 32
+                if not self._inside(child):
+                    return out, f"extent tree points outside the filesystem (block {child})"
+                if child in visited:
+                    return out, "extent tree loops"
+                visited.add(child)
+                sub, problem = self._extents(self.source.read_at(self._block_off(child), self.block_size), visited,
+                                             node_depth - 1)
                 out.extend(sub)
                 if problem:
                     return out, problem
         return out, ""
 
-    def _block_map(self, iblock: bytes, nblocks: int) -> tuple[list[tuple[int, int, int]], str]:
+    def _block_map(self, iblock: bytes, nblocks: int) -> tuple[list[BlockRun], str]:
+        """Runs of a classic ext2/ext3 block map (12 direct pointers, then single to triple indirect blocks)."""
         ptrs = struct.unpack_from("<15I", iblock, 0)
         if not any(ptrs):
             return [], "block pointers cleared on deletion"
         per = self.block_size // 4
-        blocks: list[int] = list(ptrs[:12])
+        runs: list[BlockRun] = []
+        visited: set[int] = set()
+        problem = ""
 
-        def indirect(b: int, level: int) -> None:
-            if b == 0 or len(blocks) >= nblocks:
-                return
-            arr = struct.unpack_from(f"<{per}I", self.source.read_at(self._block_off(b), self.block_size).ljust(self.block_size, b"\0"))
-            for p in arr:
-                if len(blocks) >= nblocks:
-                    return
-                if level == 0:
-                    blocks.append(p)
-                else:
-                    indirect(p, level - 1)
+        def add(logical: int, block: int) -> bool:
+            nonlocal problem
+            if not self._inside(block):
+                problem = f"block pointer outside the filesystem (block {block})"
+                return False
+            if runs and runs[-1][0] + runs[-1][2] == logical and runs[-1][1] + runs[-1][2] == block:
+                runs[-1] = (runs[-1][0], runs[-1][1], runs[-1][2] + 1)
+            else:
+                runs.append((logical, block, 1))
+            return True
 
-        indirect(ptrs[12], 0)
-        indirect(ptrs[13], 1)
-        indirect(ptrs[14], 2)
-        return [(i, b, 1) for i, b in enumerate(blocks[:nblocks]) if b], ""
+        def indirect(block: int, level: int, logical: int) -> bool:
+            """Follow one indirect block whose first pointer covers logical block ``logical``."""
+            nonlocal problem
+            if block == 0 or logical >= nblocks:
+                return True  # a hole, or past the end of the file
+            if not self._inside(block) or block in visited:
+                problem = "block map loops" if block in visited else f"block map outside the filesystem (block {block})"
+                return False
+            visited.add(block)
+            raw = self.source.read_at(self._block_off(block), self.block_size).ljust(self.block_size, b"\0")
+            span = per**level
+            for i, p in enumerate(struct.unpack_from(f"<{per}I", raw)):
+                at = logical + i * span
+                if at >= nblocks:
+                    break
+                if p and not (indirect(p, level - 1, at) if level else add(at, p)):
+                    return False
+            return True
 
-    def file_blocks(self, inode: bytes, size: int) -> tuple[list[int], str, str]:
-        """Physical blocks of the file in logical order: (blocks, layout, problem)."""
+        ok = all(add(i, p) for i, p in enumerate(ptrs[:12]) if p and i < nblocks)
+        first = 12
+        for level in range(3):
+            ok = ok and indirect(ptrs[12 + level], level, first)
+            first += per ** (level + 1)
+        return runs, problem
+
+    def file_runs(self, inode: bytes, size: int) -> tuple[list[BlockRun], str, str]:
+        """Where the file's blocks are: (runs in logical order, layout, problem). Holes are simply not listed.
+
+        Everything is checked against the size of the filesystem, so a damaged inode cannot make the result larger
+        than the volume.
+        """
         flags, = struct.unpack_from("<I", inode, 32)
         iblock = inode[40:100]
         nblocks = ceil_div(size, self.block_size)
         if flags & FL_INLINE:
             return [], "none", "data stored inline in the inode"
         if flags & FL_EXTENTS:
-            ext, problem = self._extents(iblock)
+            found, problem = self._extents(iblock, set())
             layout = "extent_tree"
         else:
-            ext, problem = self._block_map(iblock, nblocks)
+            found, problem = self._block_map(iblock, nblocks)
             layout = "block_map"
-        blocks: list[int] = []
-        for lblk, pblk, count in sorted(ext):
-            if lblk > len(blocks):  # sparse hole: no physical blocks
-                blocks.extend([0] * (lblk - len(blocks)))
-            blocks.extend(range(pblk, pblk + count))
-        return blocks[:nblocks], layout, problem
-
-    def _extents_bytes(self, blocks: list[int], size: int) -> list[tuple[int, int]]:
-        out: list[tuple[int, int]] = []
-        remaining = size
-        for b in blocks:
-            if remaining <= 0:
+        runs: list[BlockRun] = []
+        next_logical = total = 0
+        for logical, block, count in sorted(found):
+            count = min(count, nblocks - logical)
+            if count <= 0:
                 break
-            n = min(self.block_size, remaining)
-            if b == 0:  # hole: not representable as source bytes
-                return out
-            off = self._block_off(b)
+            total += count
+            if logical < next_logical or total > self.blocks_count:
+                return runs, layout, problem or "the recorded blocks overlap"
+            runs.append((logical, block, count))
+            next_logical = logical + count
+        return runs, layout, problem
+
+    def _run_extents(self, runs: list[BlockRun], size: int) -> list[tuple[int, int]]:
+        """Byte extents from the start of the file up to its first hole (a hole has no bytes on the source)."""
+        out: list[tuple[int, int]] = []
+        done = 0
+        for logical, block, count in runs:
+            if logical * self.block_size != done or done >= size:
+                break
+            n = min(count * self.block_size, size - done)
+            off = self._block_off(block)
             if out and out[-1][0] + out[-1][1] == off:
                 out[-1] = (out[-1][0], out[-1][1] + n)
             else:
                 out.append((off, n))
-            remaining -= n
+            done += n
         return out
 
     # ------------------------------------------------------------ Volume API
@@ -265,17 +330,20 @@ class Ext4Volume(Volume):
             return True
         return bool(self._block_bitmap[i // 8] >> (i % 8) & 1)
 
+    def allocation_runs(self) -> Iterator[Run]:
+        return bitmap_runs(self._block_bitmap, self.blocks_count - self.first_data_block)
+
     def regions(self) -> list[Region]:
         start = self._block_off(self.first_data_block)
         # With 1 KiB blocks, block 0 (boot block) lies before the first data block.
         regions = [Region(self.offset, start - self.offset, RegionKind.METADATA, "boot block")] if start > self.offset else []
         regions += regions_from_units(start, self.block_size,
-                                      (self.is_allocated(b) for b in range(self.first_data_block, self.blocks_count)))
+                                      self.allocation_runs())
         return clip_to_source(regions, self.source.size)
 
     def describe(self) -> dict[str, object]:
-        free = sum(1 for b in range(self.first_data_block, self.blocks_count) if not self.is_allocated(b))
-        return {**super().describe(), "blocks": self.blocks_count, "free_blocks": free, "groups": self.groups,
+        return {**super().describe(), "blocks": self.blocks_count, "free_blocks": self.free_units(),
+                "groups": self.groups,
                 "inode_size": self.inode_size, "label": self.volume_name, "encryption_feature": self.encrypted_fs}
 
     # ---------------------------------------------------------------- entries
@@ -290,11 +358,15 @@ class Ext4Volume(Volume):
         if len(inode) < 128:
             return b""
         size = struct.unpack_from("<I", inode, 4)[0] | struct.unpack_from("<I", inode, 108)[0] << 32
-        blocks, _layout, _problem = self.file_blocks(inode, size)
-        return b"".join(self.source.read_at(self._block_off(b), self.block_size) for b in blocks if b)
+        if size > MAX_DIR_BYTES:
+            self.notes.append(f"folder inode {ino}: the recorded size ({size} bytes) is not possible; not read")
+            return b""
+        runs, _layout, _problem = self.file_runs(inode, size)
+        return b"".join(self.source.read_at(self._block_off(b), n * self.block_size) for _l, b, n in runs)
 
     def _walk_dir(self, ino: int, path: str, depth: int, visited: set[int], named_deleted: dict[int, tuple[str, str]],
                   seen: set[int]) -> Iterator[FsEntry]:
+        """Entries of one folder and, below it, of every folder not walked yet (``visited`` is shared)."""
         if depth > MAX_DEPTH:
             return
         data = self._dir_data(ino)
@@ -312,11 +384,12 @@ class Ext4Volume(Volume):
                 if d_ino and name not in (b".", b"..") and name_len:
                     text = name.decode("utf-8", "replace")
                     seen.add(d_ino)
-                    entry = self._inode_entry(d_ino, path, text, deleted=False)
+                    entry = self._safe_inode_entry(d_ino, path, text, deleted=False)
                     if entry is not None:
                         yield entry
                         if entry.is_dir and d_ino not in visited:
-                            yield from self._walk_dir(d_ino, entry.full_path, depth + 1, visited | {d_ino},
+                            visited.add(d_ino)
+                            yield from self._walk_dir(d_ino, entry.full_path, depth + 1, visited,
                                                       named_deleted, seen)
                 # Slack after this entry's real length may hold deleted entries.
                 used = (8 + name_len + 3) & ~3
@@ -337,6 +410,13 @@ class Ext4Volume(Volume):
                 pos += (8 + name_len + 3) & ~3
             else:
                 pos += 4
+
+    def _safe_inode_entry(self, ino: int, path: str, name: str | None, deleted: bool) -> FsEntry | None:
+        try:
+            return self._inode_entry(ino, path, name, deleted)
+        except RECORD_ERRORS as exc:
+            self.note_bad_record(f"inode {ino}", exc)
+            return None
 
     def _inode_entry(self, ino: int, path: str, name: str | None, deleted: bool) -> FsEntry | None:
         inode = self.read_inode(ino)
@@ -367,13 +447,16 @@ class Ext4Volume(Volume):
             entry.details["note"] = "file content is encrypted (fscrypt); it cannot be interpreted without the key"
         if is_dir:
             return entry
-        blocks, layout, problem = self.file_blocks(inode, size)
-        if size and blocks and not problem:
-            entry.extents = self._extents_bytes(blocks, size)
+        runs, layout, problem = self.file_runs(inode, size)
+        if size and runs and not problem:
+            entry.extents = self._run_extents(runs, size)
             entry.layout = layout
             entry.layout_note = "extent tree present" if layout == "extent_tree" else "block pointers present"
-            entry.units_total = len(blocks)
-            entry.units_allocated_now = sum(1 for b in blocks if b and self.is_allocated(b)) if deleted else len(blocks)
+            if sum(n for _off, n in entry.extents) < size:
+                entry.layout_note += "; the file has parts that were never written, content is used up to the first one"
+            entry.units_total = sum(n for _logical, _block, n in runs)
+            entry.units_allocated_now = (sum(1 for _logical, block, n in runs for b in range(block, block + n)
+                                             if self.is_allocated(b)) if deleted else entry.units_total)
         else:
             entry.layout_note = problem or ("size cleared to 0 on deletion" if deleted and not size else "no blocks")
         return entry
@@ -397,7 +480,7 @@ class Ext4Volume(Volume):
                 if mode == 0 or dtime == 0:
                     continue
                 path, name = named.get(ino, ("/", None))  # type: ignore[assignment]
-                entry = self._inode_entry(ino, path, name, deleted=True)
+                entry = self._safe_inode_entry(ino, path, name, deleted=True)
                 if entry is not None:
                     if name is not None:
                         entry.details["name_source"] = "deleted directory entry found in directory slack"

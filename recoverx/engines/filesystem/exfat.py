@@ -22,13 +22,15 @@ import struct
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 
-from recoverx.engines.allocation import Region, RegionKind, clip_to_source, regions_from_units
-from recoverx.engines.filesystem.common import FsEntry, FsError, Volume, ceil_div, extents_from_units
+from recoverx.engines.allocation import (
+    Region, RegionKind, Run, bitmap_runs, ceil_div, clip_to_source, regions_from_units,
+)
+from recoverx.engines.filesystem.common import RECORD_ERRORS, FsEntry, FsError, Volume, extents_from_units
 from recoverx.sources.base import ByteSource
 
 ENTRY = 32
 MAX_DEPTH = 64
-MAX_DIR_CLUSTERS = 65536
+MAX_DIR_BYTES = 256 << 20  # the largest folder the exFAT specification allows
 EOC = 0xFFFFFFFF
 BAD = 0xFFFFFFF7
 
@@ -77,6 +79,7 @@ class ExfatVolume(Volume):
         self.cluster_count = count
         self.max_cluster = count + 1
         self.root_cluster = root
+        self.max_dir_clusters = max(1, MAX_DIR_BYTES // self.cluster_size)
         self.revision = f"{rev >> 8}.{rev & 0xFF}"
         if not 2 <= root <= self.max_cluster:
             raise FsError("root directory cluster outside the cluster heap")
@@ -116,20 +119,31 @@ class ExfatVolume(Volume):
             c = nxt
 
     def _clusters(self, first: int, length: int, no_fat_chain: bool) -> tuple[list[int], str, str]:
-        """Clusters holding ``length`` bytes from ``first``: (clusters, layout, problem)."""
+        """Clusters holding ``length`` bytes from ``first``: (clusters, layout, problem).
+
+        ``length`` comes from the disk and may be anything, so it is compared with the volume before a list is built.
+        """
         n = max(1, ceil_div(length, self.cluster_size))
+        if n > self.cluster_count:
+            return [], "none", f"the recorded size ({length} bytes) is larger than the volume"
         if no_fat_chain:
-            return list(range(first, first + n)), "no_fat_chain", ""
+            clusters = self._consecutive(first, n)
+            problem = "" if len(clusters) == n else "the recorded clusters run past the end of the volume"
+            return clusters, "no_fat_chain", problem
         clusters, problem = self.chain(first, n)
         if not problem and len(clusters) < n:
             problem = f"chain ends after {len(clusters)} of {n} clusters"
         return clusters, "fat_chain", problem
 
+    def _consecutive(self, first: int, n: int) -> list[int]:
+        """``n`` clusters from ``first`` on, cut at the end of the cluster heap."""
+        return list(range(first, min(first + n, self.max_cluster + 1))) if first >= 2 else []
+
     def _read(self, clusters: list[int]) -> bytes:
         return b"".join(self.source.read_at(self.unit_offset(c), self.cluster_size) for c in clusters)
 
     def _load_bitmap(self) -> None:
-        clusters, problem = self.chain(self.root_cluster, MAX_DIR_CLUSTERS)
+        clusters, _problem = self.chain(self.root_cluster, self.max_dir_clusters)
         raw = self._read(clusters)
         for i in range(0, len(raw), ENTRY):
             t = raw[i]
@@ -137,9 +151,10 @@ class ExfatVolume(Volume):
                 break
             if t == 0x81 and not raw[i + 1] & 1:  # first allocation bitmap
                 first, length = struct.unpack_from("<IQ", raw, i + 20)
+                length = min(length, ceil_div(self.cluster_count, 8))
                 cl, _layout, prob = self._clusters(first, length, False)
                 if prob:  # the bitmap file is written contiguously by every formatter seen so far
-                    cl = list(range(first, first + ceil_div(length, self.cluster_size)))
+                    cl = self._consecutive(first, ceil_div(length, self.cluster_size))
                 self._bitmap = self._read(cl)[:length]
                 self._bitmap_loaded = True
             elif t == 0x83:
@@ -180,11 +195,13 @@ class ExfatVolume(Volume):
             return True
         return bool(self._bitmap[i // 8] >> (i % 8) & 1)
 
+    def allocation_runs(self) -> Iterator[Run]:
+        return bitmap_runs(self._bitmap, self.cluster_count)
+
     def regions(self) -> list[Region]:
         regions = [Region(self.offset, self.heap_offset - self.offset, RegionKind.METADATA,
                           "exFAT boot region and FAT")]
-        regions += regions_from_units(self.heap_offset, self.cluster_size,
-                                      (self.is_allocated(c) for c in range(2, self.max_cluster + 1)))
+        regions += regions_from_units(self.heap_offset, self.cluster_size, self.allocation_runs())
         tail = self.heap_offset + self.cluster_count * self.cluster_size
         end = self.offset + self.volume_bytes
         if end > tail:
@@ -192,13 +209,12 @@ class ExfatVolume(Volume):
         return clip_to_source(regions, self.source.size)
 
     def describe(self) -> dict[str, object]:
-        free = sum(1 for c in range(2, self.max_cluster + 1) if not self.is_allocated(c))
-        return {**super().describe(), "clusters": self.cluster_count, "free_clusters": free, "label": self.label,
+        return {**super().describe(), "clusters": self.cluster_count, "free_clusters": self.free_units(), "label": self.label,
                 "revision": self.revision}
 
     # --------------------------------------------------------------- directories
     def entries(self) -> Iterator[FsEntry]:
-        clusters, problem = self.chain(self.root_cluster, MAX_DIR_CLUSTERS)
+        clusters, problem = self.chain(self.root_cluster, self.max_dir_clusters)
         if problem:
             self.notes.append(f"root directory: {problem}")
         yield from self._walk(self._read(clusters), clusters, "/", False, 0, {self.root_cluster})
@@ -209,6 +225,8 @@ class ExfatVolume(Volume):
 
     def _walk(self, raw: bytes, clusters: list[int], path: str, in_deleted: bool, depth: int,
               visited: set[int]) -> Iterator[FsEntry]:
+        """Records of one folder and, below it, of every folder not walked yet (``visited`` is shared, so damaged
+        links between folders cannot make the walk repeat itself)."""
         if depth > MAX_DEPTH:
             self.notes.append(f"folder depth limit reached at {path}")
             return
@@ -237,17 +255,27 @@ class ExfatVolume(Volume):
                     set_raw[k * ENTRY] |= 0x80
             stored_sum, = struct.unpack_from("<H", set_raw, 2)
             intact = set_checksum(bytes(set_raw)) == stored_sum
-            entry = self._entry(bytes(set_raw), secondary, path, deleted or in_deleted, intact,
-                                self._entry_offset(clusters, i))
+            record_offset = self._entry_offset(clusters, i)
+            try:
+                entry = self._entry(bytes(set_raw), secondary, path, deleted or in_deleted, intact, record_offset)
+            except RECORD_ERRORS as exc:
+                self.note_bad_record(f"directory entry at 0x{record_offset:X}", exc)
+                i += 1 + secondary
+                continue
             if in_deleted and not deleted:
                 entry.details["note"] = "entry itself is intact, but its folder was deleted"
             i += 1 + secondary
             if entry.is_dir:
                 first = int(entry.details["first_cluster"])
                 if first in visited:
+                    entry.layout_note = "folder already listed under another path"
+                    yield entry
                     continue
-                sub, layout, problem = self._clusters(first, max(int(entry.details["data_length"]), 1),
-                                                      bool(entry.details["no_fat_chain"]))
+                length = max(int(entry.details["data_length"]), 1)
+                if length > MAX_DIR_BYTES:
+                    sub, problem = [], f"the recorded folder size ({length} bytes) is not possible"
+                else:
+                    sub, _layout, problem = self._clusters(first, length, bool(entry.details["no_fat_chain"]))
                 usable = bool(sub) and not problem
                 if entry.deleted:
                     usable = usable and not any(self.is_allocated(c) for c in sub)
@@ -257,8 +285,8 @@ class ExfatVolume(Volume):
                     self.notes.append(f"folder {entry.full_path}: {problem}")
                 yield entry
                 if usable or not entry.deleted:
-                    yield from self._walk(self._read(sub), sub, entry.full_path, entry.deleted, depth + 1,
-                                          visited | {first})
+                    visited.add(first)
+                    yield from self._walk(self._read(sub), sub, entry.full_path, entry.deleted, depth + 1, visited)
                 continue
             yield entry
 
@@ -296,15 +324,20 @@ class ExfatVolume(Volume):
             entry.layout_note = f"first cluster {first} is outside the cluster heap"
             return
         clusters, layout, problem = self._clusters(first, length, no_fat_chain)
+        if layout == "none":
+            entry.layout_note = problem
+            return
         if problem:
-            if entry.deleted:  # the chain was cleared or reused: fall back to the contiguous assumption
-                clusters = list(range(first, first + ceil_div(length, self.cluster_size)))
+            if entry.deleted and layout == "fat_chain":  # chain cleared or reused: fall back to the assumption
+                needed = ceil_div(length, self.cluster_size)
+                clusters = self._consecutive(first, needed)
                 layout, problem = "contiguous_assumed", f"FAT chain unusable ({problem}); consecutive clusters assumed"
+                if len(clusters) < needed:
+                    problem += "; they run past the end of the volume"
             entry.layout_note = problem
         else:
             entry.layout_note = {"no_fat_chain": "contiguous (NoFatChain flag: layout known)",
                                  "fat_chain": "FAT chain intact"}[layout]
-        clusters = [c for c in clusters if c <= self.max_cluster]
         entry.layout = layout
         entry.extents = extents_from_units(self, clusters, length)
         entry.units_total = len(clusters)

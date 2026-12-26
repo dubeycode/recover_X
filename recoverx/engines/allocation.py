@@ -21,9 +21,10 @@ Content classes (zero-filled, erased 0xFF, high-entropy) are measured by
 from __future__ import annotations
 
 import bisect
+import re
 import zlib
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from enum import Enum
 
 
@@ -86,26 +87,81 @@ class AllocationMap:
         return out
 
 
-def unit_runs(states: Iterable[bool]) -> Iterable[tuple[int, int, bool]]:
-    """Collapse a per-cluster/per-block allocation sequence into ``(first_index, count, allocated)`` runs."""
-    start = 0
-    count = 0
+Run = tuple[int, int, bool]  # first unit index, number of units, allocated?
+
+_STATE_RUN = re.compile(rb"\x00+|[^\x00]+")
+#: the eight allocation bits of a bitmap byte (least significant first) as eight bytes of 0 or 1
+_BITS = [bytes(b >> i & 1 for i in range(8)) for b in range(256)]
+_BITMAP_CHUNK = 64 * 1024
+
+
+def unit_runs(chunks: Iterable[bytes]) -> Iterator[Run]:
+    """Collapse allocation states (one byte per cluster/block, 0 = free) into ``(first_index, count, allocated)`` runs.
+
+    The states arrive in chunks; a run that crosses a chunk boundary is reported once.
+    """
+    start = count = 0
     current: bool | None = None
-    for i, allocated in enumerate(states):
-        if allocated is current:
-            count += 1
-            continue
-        if current is not None:
-            yield start, count, current
-        start, count, current = i, 1, allocated
-    if current is not None and count:
+    for chunk in chunks:
+        for m in _STATE_RUN.finditer(chunk):
+            n = m.end() - m.start()
+            allocated = chunk[m.start()] != 0
+            if allocated is current:
+                count += n
+                continue
+            if current is not None:
+                yield start, count, current
+            start, count, current = start + count, n, allocated
+    if current is not None:
         yield start, count, current
 
 
-def regions_from_units(data_start: int, unit_size: int, states: Iterable[bool], *, note: str = "") -> list[Region]:
-    """Turn per-unit allocation states (the first state's unit starts at ``data_start``) into byte regions."""
+def bitmap_runs(bitmap: bytes | bytearray, count: int) -> Iterator[Run]:
+    """Runs of the first ``count`` bits of an allocation bitmap (1 = allocated).
+
+    Units the bitmap does not cover have an unknown state and are treated as allocated, so nothing there is presented
+    as free space.
+    """
+    covered = min(count, len(bitmap) * 8)
+
+    def chunks() -> Iterator[bytes]:
+        for pos in range(0, ceil_div(covered, 8), _BITMAP_CHUNK):
+            states = b"".join(map(_BITS.__getitem__, bitmap[pos : pos + _BITMAP_CHUNK]))
+            yield states[: covered - pos * 8]
+
+    yield from _with_tail(unit_runs(chunks()), covered, count)
+
+
+def table_runs(chunks: Iterable[bytes], covered: int, count: int) -> Iterator[Run]:
+    """Runs of ``count`` units of which only the first ``covered`` have a state in ``chunks``; the rest is allocated."""
+    yield from _with_tail(unit_runs(chunks), covered, count)
+
+
+def _with_tail(runs: Iterable[Run], covered: int, count: int) -> Iterator[Run]:
+    last: Run | None = None
+    for run in runs:
+        if last is not None:
+            yield last
+        last = run
+    if count > covered:
+        if last is not None and last[2]:
+            last = (last[0], last[1] + count - covered, True)
+        else:
+            if last is not None:
+                yield last
+            last = (covered, count - covered, True)
+    if last is not None:
+        yield last
+
+
+def ceil_div(a: int, b: int) -> int:
+    return -(-a // b)
+
+
+def regions_from_units(data_start: int, unit_size: int, runs: Iterable[Run], *, note: str = "") -> list[Region]:
+    """Turn allocation runs (unit index 0 starts at ``data_start``) into byte regions."""
     out = []
-    for idx, count, allocated in unit_runs(states):
+    for idx, count, allocated in runs:
         out.append(Region(data_start + idx * unit_size, count * unit_size,
                           RegionKind.ALLOCATED if allocated else RegionKind.UNALLOCATED, note))
     return out
@@ -144,7 +200,6 @@ class RegionStats:
     high_entropy: int = 0
     data: int = 0
     blocks: int = 0
-    _tail: dict[str, int] = field(default_factory=dict, repr=False)
 
     def feed(self, data: bytes) -> None:
         for i in range(0, len(data), STAT_BLOCK):
