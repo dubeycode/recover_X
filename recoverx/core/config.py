@@ -89,7 +89,7 @@ class AppConfig:
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
     @classmethod
-    def load(cls, data_dir: Path | None = None) -> "AppConfig":
+    def load(cls, data_dir: Path | None = None) -> AppConfig:
         cfg = cls(data_dir=data_dir or default_data_dir())
         try:
             raw = json.loads(cfg.config_path.read_text(encoding="utf-8"))

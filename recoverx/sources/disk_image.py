@@ -12,7 +12,7 @@ import os
 import stat
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from recoverx.core.errors import SourceError
@@ -93,7 +93,7 @@ class DiskImageSource(ByteSource):
         return ImageMetadata(
             path=str(self._path),
             size_bytes=self._size,
-            modified_utc=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+            modified_utc=datetime.fromtimestamp(st.st_mtime, tz=UTC).isoformat(),
             read_only_attribute=not bool(st.st_mode & stat.S_IWRITE),
             container_warning=warning,
         )

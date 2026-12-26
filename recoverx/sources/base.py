@@ -8,7 +8,10 @@ implement ``size`` and ``read_at``.
 
 from __future__ import annotations
 
+import io
 from abc import ABC, abstractmethod
+
+from recoverx.utils.cancel import NEVER, CancelToken
 
 
 class ByteSource(ABC):
@@ -25,7 +28,7 @@ class ByteSource(ABC):
     def close(self) -> None:  # noqa: B027 - optional hook
         pass
 
-    def __enter__(self) -> "ByteSource":
+    def __enter__(self) -> ByteSource:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -118,3 +121,36 @@ class SliceSource(ByteSource):
             return b""
         length = min(length, self._length - offset)
         return self._parent.read_at(self._offset + offset, length)
+
+
+class SourceStream(io.RawIOBase):
+    """A ``ByteSource`` as a read-only file object, for libraries that want one. Every read can be cancelled."""
+
+    def __init__(self, source: ByteSource, cancel: CancelToken = NEVER) -> None:
+        super().__init__()
+        self._source = source
+        self._cancel = cancel
+        self._pos = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._pos, io.SEEK_END: self._source.size}[whence]
+        if base + offset < 0:
+            raise ValueError("negative seek position")
+        self._pos = base + offset
+        return self._pos
+
+    def tell(self) -> int:
+        return self._pos
+
+    def readinto(self, buffer) -> int:  # type: ignore[override]
+        self._cancel.raise_if_cancelled()
+        data = self._source.read_at(self._pos, len(buffer))
+        buffer[: len(data)] = data
+        self._pos += len(data)
+        return len(data)
