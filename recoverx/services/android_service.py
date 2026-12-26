@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+from recoverx.adb import platform_tools
 from recoverx.adb.adb_client import AdbClient, locate_adb
 from recoverx.adb.capabilities import CapabilityProber, ProbeResult, report_from_probe
 from recoverx.adb.deep_scan import DeepScanner, DeepScanResult
@@ -32,14 +33,27 @@ class AndroidService:
     @property
     def client(self) -> AdbClient:
         if self._client is None:
-            self._client = AdbClient(locate_adb(self.config.adb_path), timeout=self.config.adb_timeout_seconds)
+            self._client = AdbClient(locate_adb(self.config.adb_path, self.config.data_dir), timeout=self.config.adb_timeout_seconds)
         return self._client
 
     def reset_client(self) -> None:
         self._client = None
 
     def adb_location(self) -> Path | None:
-        return locate_adb(self.config.adb_path)
+        return locate_adb(self.config.adb_path, self.config.data_dir)
+
+    def adb_ready(self) -> bool:
+        return self._client is not None or self.adb_location() is not None
+
+    def setup_adb(self, zip_path: Path | None = None, *, progress: Callable[[str], None] | None = None,
+                  cancel: CancelToken = NEVER) -> Path:
+        """Install adb for RecoverX only. The caller must have shown the source and Google's terms to the user."""
+        adb = platform_tools.install(self.config.data_dir, zip_path, progress=progress, cancel=cancel)
+        self.reset_client()
+        self.repo.audit(None, "adb_installed", self.config.operator_name,
+                        {"version": platform_tools.VERSION, "sha256": platform_tools.SHA256,
+                         "origin": "file" if zip_path else platform_tools.URL})
+        return adb
 
     def list_devices(self) -> list[AndroidDevice]:
         """Listing serials/states only; no device data is read."""

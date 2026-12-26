@@ -16,6 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from recoverx.adb.platform_tools import installed_adb
 from recoverx.core.errors import AdbError, AdbNotFoundError
 from recoverx.utils.cancel import NEVER, CancelToken
 
@@ -34,8 +35,8 @@ class AdbResult:
 Runner = Callable[[Sequence[str], float], AdbResult]
 
 
-def locate_adb(configured: str = "") -> Path | None:
-    """Configured path > bundled tools/adb.exe > PATH > default Android SDK location."""
+def locate_adb(configured: str = "", data_dir: Path | None = None) -> Path | None:
+    """Configured path > tools/adb.exe > PATH > default Android SDK location > set up by RecoverX in ``data_dir``."""
     candidates: list[Path] = []
     if configured:
         candidates.append(Path(configured))
@@ -48,6 +49,8 @@ def locate_adb(configured: str = "") -> Path | None:
             candidates.append(Path(os.environ[env]) / "platform-tools" / "adb.exe")
     if os.environ.get("LOCALAPPDATA"):
         candidates.append(Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+    if data_dir is not None:
+        candidates.append(installed_adb(data_dir))
     return next((c for c in candidates if c.is_file()), None)
 
 
@@ -73,8 +76,8 @@ class AdbClient:
         if runner is None:
             if adb_path is None:
                 raise AdbNotFoundError(
-                    "adb.exe was not found. Install Android SDK Platform-Tools, add it to PATH, "
-                    "or set its location in Settings."
+                    "The phone connection is not set up on this computer (adb from Google's Platform-Tools is missing). "
+                    "Open Android Devices and click “Set up phone connection”."
                 )
             runner = _subprocess_runner(adb_path)
         self._runner = runner
