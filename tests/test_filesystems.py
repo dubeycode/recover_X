@@ -6,7 +6,6 @@ import hashlib
 
 import pytest
 
-from recoverx.engines.allocation import RegionKind
 from recoverx.engines.filesystem.volumes import open_layout
 from recoverx.engines.recovery.deep_engine import DeepScanEngine
 from recoverx.engines.recovery.logical import list_existing_files

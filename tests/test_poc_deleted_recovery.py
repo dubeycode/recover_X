@@ -25,7 +25,6 @@ from pathlib import Path
 import pytest
 
 from recoverx.core.config import AppConfig
-from recoverx.core.errors import ExportError
 from recoverx.database.repository import Repository
 from recoverx.engines.filesystem.volumes import open_layout
 from recoverx.engines.recovery.logical import list_existing_files
