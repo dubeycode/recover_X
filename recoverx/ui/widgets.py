@@ -134,14 +134,22 @@ def item(text: object, *, status: str | None = None, data: object = None, align_
     return it
 
 
+_MEASURED_ROWS = 200  # rows looked at to find the column widths; measuring thousands blocks the window
+
+
 def fill_table(table: QTableWidget, rows: Sequence[Sequence[QTableWidgetItem]]) -> None:
     table.setSortingEnabled(False)
-    table.setRowCount(len(rows))
-    for r, cells in enumerate(rows):
-        for c, cell in enumerate(cells):
-            table.setItem(r, c, cell)
-    table.resizeColumnsToContents()
+    table.setUpdatesEnabled(False)
+    try:
+        table.setRowCount(len(rows))
+        for r, cells in enumerate(rows):
+            for c, cell in enumerate(cells):
+                table.setItem(r, c, cell)
+    finally:
+        table.setUpdatesEnabled(True)
     header = table.horizontalHeader()
+    header.setResizeContentsPrecision(_MEASURED_ROWS)
+    table.resizeColumnsToContents()
     if header.stretchLastSection():  # re-apply: resizing to contents shrinks the last column and leaves a gap
         header.setStretchLastSection(False)
         header.setStretchLastSection(True)

@@ -38,6 +38,7 @@ class SdScanPage(Page):
         self.task: Task | None = None
         self.last_scan_id: int | None = None
         self._t0 = 0.0
+        self._done0: int | None = None
 
         self.body.addWidget(Banner(
             "<b>Preserve the original card.</b> Create an image with a dedicated imaging tool and stop using the card. "
@@ -97,6 +98,11 @@ class SdScanPage(Page):
         self.scan_btn.setToolTip("Searches the free (unallocated) space byte by byte for photos, videos, documents, "
                                  "audio and archives.")
         self.scan_btn.clicked.connect(lambda: self.start_scan("deep"))
+        self.resume_btn = QPushButton("Continue scan")
+        self.resume_btn.setToolTip("Continues the last Deep Scan of this source where it stopped. Its results are kept.")
+        self.resume_btn.clicked.connect(self.resume_scan)
+        self.pause_btn = QPushButton("Pause")
+        self.pause_btn.clicked.connect(self.toggle_pause)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(lambda: self.task and self.task.cancel())
         self.results_btn = QPushButton("View results →")
@@ -104,6 +110,8 @@ class SdScanPage(Page):
         bb.addWidget(self.analysis_btn)
         bb.addWidget(self.quick_btn)
         bb.addWidget(self.scan_btn)
+        bb.addWidget(self.resume_btn)
+        bb.addWidget(self.pause_btn)
         bb.addWidget(self.cancel_btn)
         bb.addWidget(self.results_btn)
         bb.addStretch(1)
@@ -143,7 +151,25 @@ class SdScanPage(Page):
         self.quick_btn.setEnabled(not busy and has_src)
         self.analysis_btn.setEnabled(not busy and has_src)
         self.cancel_btn.setEnabled(busy)
+        self.pause_btn.setEnabled(busy)
+        self.pause_btn.setText("Resume" if busy and self.task.cancel_token.is_paused else "Pause")
+        self.resume_btn.setVisible(not busy and self._resumable_scan() is not None)
         self.results_btn.setEnabled(not busy and self.last_scan_id is not None)
+
+    def _resumable_scan(self) -> dict | None:
+        case, sid = self.ctx.active_case, self.source_combo.currentData()
+        return self.ctx.recovery.resumable_scan(case.id, sid) if case and sid is not None else None
+
+    def toggle_pause(self) -> None:
+        if self.task is None:
+            return
+        token = self.task.cancel_token
+        if token.is_paused:
+            token.resume()
+        else:
+            token.pause()
+            self.op_lbl.setText("Paused. The scan goes on when you press Resume.")
+        self._update_buttons()
 
     def refresh(self) -> None:
         if self.task is not None:
@@ -260,10 +286,6 @@ class SdScanPage(Page):
         if mode == "deep" and not types:
             QMessageBox.information(self, "Scan", "Select at least one file type.")
             return
-        self.live.setRowCount(0)
-        self._counts = {}
-        self.counts_lbl.setText("")
-        self._t0 = time.monotonic()
         unmapped = self.unmapped_box.isChecked()
 
         def work(progress, cancel):
@@ -275,6 +297,25 @@ class SdScanPage(Page):
             return self.ctx.recovery.deep_scan(case.id, sid, types, include_unmapped=unmapped, progress=progress,
                                                on_candidate=found, cancel=cancel)
 
+        self._start(work)
+
+    def resume_scan(self) -> None:
+        case = self.ctx.require_case(self)
+        scan = self._resumable_scan()
+        if not case or scan is None:
+            return
+
+        def work(progress, cancel):
+            return self.ctx.recovery.resume_scan(case.id, scan["id"], progress=progress,
+                                                 on_candidate=lambda c: progress(("finding", c)), cancel=cancel)
+
+        self._start(work)
+
+    def _start(self, work) -> None:
+        self.live.setRowCount(0)
+        self._counts = {}
+        self.counts_lbl.setText("")
+        self._t0, self._done0 = time.monotonic(), None
         self.task = start_task(work, on_progress=self._on_progress, on_result=self._on_done,
                                on_error=lambda e: QMessageBox.warning(self, "Scan failed", e),
                                on_cancelled=lambda: self.op_lbl.setText("Cancelled."), on_done=self._finished)
@@ -301,11 +342,18 @@ class SdScanPage(Page):
                 self.live.setRowCount(_LIVE_ROWS)
             self.counts_lbl.setText("  ·  ".join(f"{k}: {v}" for k, v in sorted(self._counts.items())))
             return
-        if isinstance(p, CarveProgress) and p.bytes_total:
+        if isinstance(p, CarveProgress) and not p.bytes_total:
+            self.op_lbl.setText(p.operation)
+            return
+        if isinstance(p, CarveProgress):
+            if self._done0 is None:  # a continued scan does not start at zero
+                self._t0, self._done0 = time.monotonic(), p.bytes_done
             self.progress.setValue(int(1000 * p.bytes_done / p.bytes_total))
             elapsed = time.monotonic() - self._t0
-            rate = p.bytes_done / elapsed if elapsed > 1 else 0
+            rate = (p.bytes_done - self._done0) / elapsed if elapsed > 1 else 0
             eta = f" · ~{(p.bytes_total - p.bytes_done) / rate:.0f}s remaining at current rate" if rate and p.bytes_done > p.bytes_total * 0.02 else ""
+            if self.task is not None and self.task.cancel_token.is_paused:
+                return  # a message that was still on its way
             self.op_lbl.setText(f"{p.operation} · offset 0x{p.current_offset:X} · {human_size(p.bytes_done)} / "
                                 f"{human_size(p.bytes_total)} · {p.candidates} candidate(s){eta}")
 

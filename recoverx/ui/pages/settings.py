@@ -38,6 +38,9 @@ class SettingsPage(Page):
         self.jpeg = _mib_spin(1, 2048)
         self.png = _mib_spin(1, 2048)
         self.pdf = _mib_spin(1, 4096)
+        self.zip = _mib_spin(1, 8192)
+        self.mp4 = _mib_spin(1, 65536)
+        self.wav = _mib_spin(1, 8192)
         self.lookahead = _mib_spin(0, 512)
         self.decode = _mib_spin(1, 1024)
         self.same_volume = QCheckBox("Allow exporting to the same drive as the source image file")
@@ -47,6 +50,9 @@ class SettingsPage(Page):
         form.addRow("Max JPEG candidate size", self.jpeg)
         form.addRow("Max PNG candidate size", self.png)
         form.addRow("Max PDF candidate size", self.pdf)
+        form.addRow("Max ZIP / Office candidate size", self.zip)
+        form.addRow("Max MP4 / MOV candidate size", self.mp4)
+        form.addRow("Max WAV candidate size", self.wav)
         form.addRow("PDF incremental-update look-ahead", self.lookahead)
         form.addRow("Max bytes decoded for validation/preview", self.decode)
         form.addRow("", self.same_volume)
@@ -77,6 +83,9 @@ class SettingsPage(Page):
         self.jpeg.setValue(c.jpeg_max_bytes // MiB)
         self.png.setValue(c.png_max_bytes // MiB)
         self.pdf.setValue(c.pdf_max_bytes // MiB)
+        self.zip.setValue(c.zip_max_bytes // MiB)
+        self.mp4.setValue(c.mp4_max_bytes // MiB)
+        self.wav.setValue(c.wav_max_bytes // MiB)
         self.lookahead.setValue(c.pdf_update_lookahead // MiB)
         self.decode.setValue(c.max_decode_bytes // MiB)
         self.same_volume.setChecked(c.allow_same_volume_export)
@@ -95,6 +104,9 @@ class SettingsPage(Page):
         c.jpeg_max_bytes = self.jpeg.value() * MiB
         c.png_max_bytes = self.png.value() * MiB
         c.pdf_max_bytes = self.pdf.value() * MiB
+        c.zip_max_bytes = self.zip.value() * MiB
+        c.mp4_max_bytes = self.mp4.value() * MiB
+        c.wav_max_bytes = self.wav.value() * MiB
         c.pdf_update_lookahead = self.lookahead.value() * MiB
         c.max_decode_bytes = self.decode.value() * MiB
         c.allow_same_volume_export = self.same_volume.isChecked()

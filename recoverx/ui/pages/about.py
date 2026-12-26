@@ -5,11 +5,14 @@ from __future__ import annotations
 from PySide6.QtWidgets import QLabel
 
 from recoverx import ENGINE_VERSION, __version__
+from recoverx.native import media_status
 from recoverx.ui.widgets import Banner, Card, Page
 
 ABOUT_HTML = f"""
 <h3 style='color:#e07b39'>RecoverX {__version__}</h3>
 <p>Engine: {ENGINE_VERSION}. Local-first: customer data is never uploaded.</p>
+<p>Licence: PolyForm Noncommercial 1.0.0. Free for noncommercial use; commercial use, for example in a repair shop,
+needs a separate licence: github.com/dubeycode/recover_X.</p>
 <p><b>Principle:</b> RecoverX sells trust, not impossible promises. It shows what source was examined, which method was
 used, what was found, what could be validated, and what could not be recovered.</p>
 <p><b>Implemented in this version</b></p>
@@ -19,7 +22,9 @@ used, what was found, what could be validated, and what could not be recovered.<
 <li>Recovery of recently deleted phone files still kept in Android's trash ("Recently deleted", about 30 days) or in
 an app's recycle bin, with original names, read-only.</li>
 <li>Raw disk-image registration: SHA-256, partition scheme, file-system identification, feasibility assessment.</li>
-<li>Signature carving of JPEG, PNG and PDF with structure walking, validation, duplicate detection.</li>
+<li>Quick Scan: deleted files from the records of FAT12/16/32, exFAT and ext2/3/4, with names, folders and dates.</li>
+<li>Deep Scan: JPEG, PNG, PDF, ZIP/Office, MP4/MOV and WAV files in free space, with validation and duplicate
+detection. It can be paused, and continued after RecoverX was closed.</li>
 <li>Export to a separate destination with hash verification and a CSV manifest.</li>
 <li>Case reports in HTML, PDF and CSV, separating observed facts from interpretation.</li>
 </ul>
@@ -31,9 +36,11 @@ standard ADB (file-based encryption, no raw access).</li>
 <li>Fragmented files are not reassembled; carving assumes contiguous data.</li>
 <li>TRIM, garbage collection, overwriting and encryption make data unrecoverable.</li>
 <li>"Validated" means structure/decoding checks passed; it does not prove a file is the original or complete.</li>
-<li>FAT32/exFAT directory parsing (file names, deleted entries) is not implemented yet.</li>
+<li>NTFS, F2FS, APFS and HFS+ records are not read; HEIC photos are not carved.</li>
+<li>Videos, PDFs, WAV and text files have no complete check: their completeness is shown as "unknown".</li>
 <li>Not independently validated; not a certified forensic tool.</li>
 </ul>
+<p>Native media check: {media_status()}. Photos are checked with libjpeg-turbo in either case.</p>
 """
 
 
