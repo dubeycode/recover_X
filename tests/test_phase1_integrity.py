@@ -144,8 +144,45 @@ def test_native_check_agrees_with_libjpeg(name):
     for cut in (0.3, 0.5, 0.8):
         bad = bytearray(good)
         at = int(len(bad) * cut)
-        bad[at : at + 900] = bytes(900)
+        bad[at : at + 900] = random.Random(at).randbytes(900)
         assert not native.check_jpeg(bytes(bad)).intact and not jpeg_strict._check_with_qt(bytes(bad)).intact
+        bad[at : at + 900] = bytes(900)  # valid codes that can fill the right number of blocks
+        assert native.check_jpeg(bytes(bad)).intact <= jpeg_strict._check_with_qt(bytes(bad)).intact
+        assert not jpeg_strict.check_jpeg(bytes(bad)).intact
+
+
+@pytest.mark.parametrize("seed", range(4, 12))
+def test_empty_area_that_decodes_cleanly_is_noticed(seed):
+    good = picture("RGB", {}, size=(640, 480), seed=seed)
+    assert jpeg_strict.check_jpeg(good).intact
+    for cut in (0.3, 0.5, 0.8):
+        bad = bytearray(good)
+        at = int(len(bad) * cut)
+        bad[at : at + 900] = bytes(900)
+        assert not jpeg_strict.check_jpeg(bytes(bad)).intact
+
+
+@pytest.mark.parametrize("options", [{}, {"optimize": True}, {"subsampling": 0}, {"quality": 100}, {"quality": 1},
+                                     {"progressive": True}], ids=str)
+@pytest.mark.parametrize("colour", [0, 128, 255])
+@pytest.mark.parametrize("mode", ["L", "RGB"])
+def test_plain_pictures_are_not_called_damaged(mode, colour, options):
+    if mode == "L":
+        options = {k: v for k, v in options.items() if k != "subsampling"}
+    img = Image.new("L", (1600, 1200), colour).convert(mode)
+    img.paste(Image.linear_gradient("L").convert(mode), (40, 40))  # a detail in a large plain area
+    out = io.BytesIO()
+    img.save(out, "JPEG", **options)
+    assert jpeg_strict.check_jpeg(out.getvalue()).intact
+
+
+def test_damaged_headers_do_not_break_the_empty_area_check():
+    good, rnd = picture("RGB", {}), random.Random(9)
+    for _ in range(3000):
+        bad = bytearray(good[: rnd.randrange(2, 1500)])
+        for _ in range(3):
+            bad[rnd.randrange(len(bad))] = rnd.randrange(256)
+        jpeg_strict._blank_area(bytes(bad))
 
 
 # ------------------------------------------------------------------------------ large files

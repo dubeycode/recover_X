@@ -3,7 +3,8 @@
 // Ordinary decoders are built to show a picture whatever happens: they paint grey or shifted blocks over damaged data
 // and report success. For recovery that is the wrong answer. This check fails when a code does not exist, a
 // coefficient lies outside its block, a restart marker is missing, or the data ends before or after the last block.
-// Bytes of another file in the middle of a photo practically always cause one of these.
+// Bytes of another file in the middle of a photo usually cause one of these. Zeros can be valid codes, so the caller
+// looks for empty areas separately (recoverx/validation/jpeg_strict.py).
 //
 // The input is untrusted. All reads go through `Reader` and `Bits`, which check their bounds; all table and block
 // indexes are checked before use; memory is limited by kMaxPixels.
