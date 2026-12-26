@@ -1,6 +1,6 @@
 # Development only (not needed to run RecoverX)
 -r requirements.txt
-pytest>=8,<9
+pytest>=9.2.0,<10
 ruff>=0.17,<0.18
 # Build tools for the optional native module (python -m tools.build_native)
 cmake>=3.24
