@@ -1,6 +1,8 @@
 # 27 – Privacy and data handling
 
-The app has no network code of its own. It starts `adb`, which talks to the phone and a local server process.
+The app uses the internet for one thing only: when the user clicks **Set up phone connection** and agrees, it downloads
+`adb` from `dl.google.com`. No data of the user or the phone is sent; Google sees an ordinary download. `adb` itself talks
+to the phone and a local server process.
 
 | Data | Where | Kept until |
 |---|---|---|

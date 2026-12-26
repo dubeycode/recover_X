@@ -87,19 +87,17 @@ This installs **PySide6** (the window/interface) and **Pillow** (checks images).
 
 ### 2.3 Android Platform-Tools (only for phones)
 
-Needed only for Workflow B. Install **Android SDK Platform-Tools** from Google (it contains `adb.exe`):
+Needed only for Workflow B. Open **Android Devices** and click **Set up phone connection**. After you accept Google's
+terms, RecoverX downloads `adb` (8 MB, once) from Google and checks it. Without internet on that computer, download the
+ZIP elsewhere (RecoverX shows the address) and click **Use a downloaded ZIP…**.
 
-```powershell
-winget install --id Google.PlatformTools
-```
-
-Restart RecoverX afterwards so it sees the new `PATH`.
-RecoverX looks for `adb.exe` in this order:
+If you already have `adb`, nothing is downloaded. RecoverX looks for it in this order:
 
 1. The path set in **Settings → adb.exe path**
 2. `D:\recover_X\tools\adb.exe`
 3. Your `PATH`
 4. `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (Android Studio's default; found on this computer)
+5. `%LOCALAPPDATA%\RecoverX\platform-tools\` (set up by RecoverX)
 
 ---
 
@@ -247,7 +245,15 @@ Export rules:
 1. On the phone: *Settings → About phone* → tap **Build number** 7 times to enable Developer options.
 2. *Settings → Developer options* → turn on **USB debugging**.
 3. Connect the phone with a USB cable. Unlock it.
-4. When the phone asks **"Allow USB debugging?"**, tap **Allow**.
+4. When the phone asks **"Allow USB debugging?"**, tick **Always allow from this computer** and tap **Allow**.
+
+**No USB debugging, or a broken screen?** Click **No USB debugging? Broken screen?** on the Android page. In short:
+
+- Files still on the phone can be copied in Windows File Explorer with the phone's **File transfer** mode, without
+  RecoverX. The deleted-file searches need USB debugging.
+- Broken screen: look for a backup at photos.google.com first, and do not restart a phone that still runs. A computer
+  that was allowed before still works. If only touch is dead, a USB mouse on an OTG adapter helps. If USB debugging was
+  never allowed and the screen is dead, the screen must be replaced; no program can switch debugging on from outside.
 
 ### Step 2 – Detect and read the phone
 
@@ -492,7 +498,7 @@ Click **Save settings**. Changes apply to new operations and are recorded in the
 |---|---|
 | `python` not recognised | Use the full path: `.\.venv\Scripts\python.exe main.py` |
 | `ModuleNotFoundError: PySide6` | Run the install command in section 2.2 |
-| "ADB not found" | Install Platform-Tools, or set the path in **Settings** |
+| "One step is missing on this computer" | Android Devices → **Set up phone connection** |
 | Phone not listed | Check the cable (use a data cable), unlock the phone, enable USB debugging, try another USB port, click Refresh. If Windows shows the phone only as a file-transfer device, USB debugging is still off. If it is on and the phone still does not appear, install the phone maker's USB driver (Samsung USB Driver, Google USB Driver for Pixel). |
 | No "Allow USB debugging?" prompt | Pull down the phone's notifications → tap the USB notification → choose **File transfer**, then reconnect |
 | A photo deleted in the phone's **Gallery** app is not in **Recently deleted** | Many gallery apps (Infinix, Tecno, itel, some Xiaomi and Samsung versions) keep their own recycle bin in private app storage that USB cannot read without root. On the phone: *Gallery → Recently deleted → Restore*, then copy it from the **Current files** tab. Photos deleted with Google Photos or Files by Google go to Android's trash and are found |

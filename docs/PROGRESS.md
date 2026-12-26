@@ -19,7 +19,7 @@ Source of truth for completed, pending, blocked and verified work. "Verified" me
 | 11 – Technician center | Pending | Cases and consent already exist as a base |
 | 12 – Website and portals | Pending | |
 | 13 – Security and regression | Pending | |
-| 14 – Release engineering | Started | Portable ZIP done 2026-12-26 (`tools/build_portable.py`) and published as test version v0.6.0. Installer needs a code-signing certificate |
+| 14 – Release engineering | Started | Portable ZIP done 2026-12-26 (`tools/build_portable.py`) and published as test version, latest v0.6.1. Installer needs a code-signing certificate |
 
 ## Needed from the owner
 
@@ -40,8 +40,8 @@ Source of truth for completed, pending, blocked and verified work. "Verified" me
 6. **Dependencies added:** none for users. Development: ruff, CMake, Ninja.
 7. **Tests executed:** the full suite, `main.py --self-test`, lint, benchmark, damage measurement; a PDF report was
    checked by eye.
-8. **Test results:** 316 passed, 12 skipped: 9 need the C++ module, 3 do not apply to grey pictures. With the module, on
-   GitHub: 325 passed, 3 skipped. Lint clean.
+8. **Test results:** 326 passed, 12 skipped: 9 need the C++ module, 3 do not apply to grey pictures. With the module, on
+   GitHub: 335 passed, 3 skipped. Lint clean.
 9. **Benchmark results:** [22-performance-benchmarks.md](22-performance-benchmarks.md). Scans are slightly slower because
    of the strict check; large allocation maps and the Results page are much faster.
 10. **Security considerations:** sizes from damaged media are bounded; decoding still runs in the main process.

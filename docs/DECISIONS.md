@@ -117,3 +117,14 @@ Each entry answers the six questions of the directive. Status: **accepted** (fol
 - **Limits:** `adb pull` of whole folders creates its own names; RecoverX can only explain a failure.
 - **Security:** shortened names pass the same cleaning.
 - **Test:** `tests/test_audit_defects.py`.
+
+## ADR-012 – Download adb from Google on request (accepted)
+
+- **Problem:** the portable package failed on other PCs with "adb.exe was not found".
+- **Choice:** after the user accepted Google's terms, the app downloads one fixed version from `dl.google.com`, compares
+  its SHA-256 and unpacks only the files `adb` needs into the data folder.
+- **Alternatives:** including `adb` in the package (Google's SDK licence, section 3.4, forbids it); asking users to install
+  it (failed in practice); always the newest version (its content could not be checked).
+- **Limits:** one click and internet are needed once per PC; a new version needs a new checksum in the code.
+- **Security:** a changed or damaged file is refused, also when the user supplies it. The files are signed by Google.
+- **Test:** `tests/test_platform_tools.py`, `tests/test_ui_smoke.py`.

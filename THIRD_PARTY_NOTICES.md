@@ -9,7 +9,7 @@ cover the software below, which keeps its own licence:
 | Qt and PySide6 | LGPL-3.0 (also GPL or commercial) | Window, PDF reports, strict JPEG check | Yes |
 | libjpeg-turbo | IJG and BSD-style licences | Inside Qt and Pillow | Yes |
 | Pillow | MIT-CMU | Image decoding | Yes |
-| Android platform tools (`adb`) | Apache-2.0 | Phone access; installed separately by the user | No |
+| Android platform tools (`adb`) | Apache-2.0 | Phone access; downloaded from Google when the user agrees | No |
 | pytest, ruff, CMake, Ninja, pyfatfs | MIT, MIT, BSD-3-Clause, Apache-2.0, MIT | Development and tests | No |
 
 A binary distribution must include the licence texts of the software it contains and must let users replace the Qt

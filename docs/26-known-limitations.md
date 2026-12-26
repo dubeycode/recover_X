@@ -22,5 +22,6 @@
 - Media are decoded in the main process (ADR-004 open).
 - The C++ module is tested on GitHub only and is not part of the portable package (see
   [06-cpp-architecture.md](06-cpp-architecture.md)).
-- The portable package has only been started on the development PC and on GitHub's Windows computers.
+- The portable package has been started on two PCs and on GitHub's Windows computers.
+- Phones need USB debugging. Copying through the phone's *File transfer* mode is not built in.
 - Not tested on images of real cards. Not a certified forensic tool.

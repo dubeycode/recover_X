@@ -89,7 +89,7 @@ cd recover_X
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-ADB: install Android SDK Platform-Tools (`winget install --id Google.PlatformTools`). RecoverX looks for `adb.exe` in Settings → `tools\adb.exe`
+ADB: *Android Devices → Set up phone connection* downloads it from Google and checks it. RecoverX first looks for `adb.exe` in Settings → `tools\adb.exe`
 → `PATH` → `%LOCALAPPDATA%\Android\Sdk\platform-tools`.
 
 ## Run

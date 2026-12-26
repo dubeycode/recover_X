@@ -2,6 +2,20 @@
 
 Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) section 6.
 
+## 0.6.1 – 2026-12-26 (test version)
+
+### Added
+- **Set up phone connection:** on a computer without `adb`, RecoverX downloads Google's official package after the user
+  agreed, checks it and uses it. A ZIP downloaded by hand works too.
+- Help on the Android page: how to allow USB debugging, what is possible without it, and what to do with a broken or
+  black screen.
+
+### Fixed
+- Messages and dialogs were unreadable when Windows uses its light theme.
+- "Black Screen" advised a restart first. After a restart the data stays encrypted until the PIN is entered, so the
+  advice is now not to restart a phone that still runs.
+- "SD Card Formatted" said that original names cannot be shown; Quick Scan has shown them since 0.5.0.
+
 ## 0.6.0 – 2026-12-26 (test version)
 
 ### Fixed

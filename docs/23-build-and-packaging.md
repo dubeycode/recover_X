@@ -1,7 +1,7 @@
 # 23 – Build and packaging
 
 **State: a portable ZIP can be built and works on the development PC and on GitHub's Windows computers.
-Not tried on a customer's PC yet. No installer.**
+Version 0.6.0 also started on a second PC. No installer.**
 
 | Tool | On the development PC (2026-12-26) |
 |---|---|
@@ -32,6 +32,7 @@ winget install --id BrechtSanders.WinLibs.POSIX.UCRT     # compiler
   the ZIP only if that works.
 - A trial build with PyInstaller 6.22 worked, but Smart App Control refused to start the unsigned `RecoverX.exe`. The
   portable package starts because its Python and Qt files are signed by their makers.
+- `adb` is not included: Google's SDK licence forbids passing it on. The app downloads it on request (ADR-012).
 - The C++ module is optional and is included only if it was built before.
 - Open: Windows may warn about or refuse the `.cmd` files after a download from the internet. That needs a test on
   another PC; a signed launcher solves it.

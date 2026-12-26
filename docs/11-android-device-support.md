@@ -16,5 +16,7 @@ read-only analysis of what the phone allows. Code: `recoverx/adb/`. The tests us
 
 - Battery state and free space in one capability report.
 - Clear handling of disconnection during every operation, with `DEVICE_DISCONNECTED`.
-- Driver and "unauthorized" troubleshooting inside the app.
+- Copying current files through *File transfer* (MTP), for owners who cannot or do not want to allow USB debugging. It
+  needs a real phone for development. Deleted files stay out of reach that way.
+- Driver and "unauthorized" troubleshooting inside the app (a first help page exists since 0.6.1).
 - Tests on real devices, recorded in [25-supported-device-matrix.md](25-supported-device-matrix.md).
