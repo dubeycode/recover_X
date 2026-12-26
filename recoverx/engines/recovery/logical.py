@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from recoverx.engines.filesystem.common import read_entries
 from recoverx.engines.filesystem.volumes import SourceLayout
 
 
@@ -33,7 +34,7 @@ class ExistingFile:
 def list_existing_files(layout: SourceLayout) -> list[ExistingFile]:
     out: list[ExistingFile] = []
     for vol in layout.volumes:
-        for e in vol.entries():
+        for e in read_entries(vol, vol.notes.append):
             if not e.deleted and not e.is_dir:
                 out.append(ExistingFile(e.full_path, e.size, vol.kind, tuple(e.extents)))
     return out

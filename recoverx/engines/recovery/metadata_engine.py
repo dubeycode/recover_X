@@ -27,7 +27,9 @@ from dataclasses import dataclass, field
 
 from recoverx.engines.carving.carver import CarveSettings, sniff_type
 from recoverx.engines.carving.types import FileType
-from recoverx.engines.filesystem.common import FsEntry, Volume, ceil_div, extents_from_units
+from recoverx.engines.filesystem.common import (
+    RECORD_ERRORS, FsEntry, Volume, ceil_div, extents_from_units, read_entries,
+)
 from recoverx.engines.filesystem.exfat import ExfatVolume
 from recoverx.engines.filesystem.ext4 import Ext4Volume
 from recoverx.engines.filesystem.fat import FatVolume
@@ -81,8 +83,10 @@ class MetadataRecoveryEngine:
 
     def scan(self, source: ByteSource, layout: SourceLayout, on_candidate: Callable[[RecoveryCandidate], None], *,
              source_label: str = "source", id_prefix: str = "REC-", cancel: CancelToken = NEVER,
-             progress: Callable[[str], None] | None = None) -> MetadataScanStats:
-        stats = MetadataScanStats()
+             progress: Callable[[str], None] | None = None,
+             stats: MetadataScanStats | None = None) -> MetadataScanStats:
+        """Read all deleted records. ``stats`` is filled while the scan runs, also when it is cancelled."""
+        stats = stats if stats is not None else MetadataScanStats()
         for slot in layout.slots:
             if slot.volume is None:
                 stats.notes.append(f"{slot.label}: no metadata recovery - {slot.reason}")
@@ -91,7 +95,7 @@ class MetadataRecoveryEngine:
             stats.volumes.append({"label": slot.label, **vol.describe()})
             if progress:
                 progress(f"Reading {vol.kind} metadata of {slot.label}")
-            for entry in vol.entries():
+            for entry in read_entries(vol, vol.notes.append):
                 cancel.raise_if_cancelled()
                 if not entry.deleted:
                     if not entry.is_dir:
@@ -101,8 +105,12 @@ class MetadataRecoveryEngine:
                     stats.deleted_folders += 1
                     continue
                 stats.deleted_records += 1
-                cand = self._candidate(source, vol, entry, f"{source_label} · {slot.label}",
-                                       f"{id_prefix}{stats.candidates + 1:05d}", cancel)
+                try:
+                    cand = self._candidate(source, vol, entry, f"{source_label} · {slot.label}",
+                                           f"{id_prefix}{stats.candidates + 1:05d}", cancel)
+                except RECORD_ERRORS as exc:
+                    vol.note_bad_record(f"deleted record at 0x{entry.record_offset:X}", exc)
+                    continue
                 stats.candidates += 1
                 stats.by_status[cand.recovery_status.value] = stats.by_status.get(cand.recovery_status.value, 0) + 1
                 on_candidate(cand)
@@ -179,8 +187,8 @@ class MetadataRecoveryEngine:
                 no_content += "; the file was encrypted (fscrypt)"
         elif allocation is AllocationStatus.REUSED:
             no_content = f"all {entry.units_total} cluster(s) now belong to current files: content overwritten"
-        a = assess(validation=check.validation.status if check else None,
-                   detail=check.validation.summary() if check else "", allocation=allocation, layout=entry.layout,
+        a = assess(validation=check.validation if check else None, allocation=allocation, layout=entry.layout,
+                   missing_bytes=max(0, entry.size - sum(n for _off, n in entry.extents)),
                    file_type=check.file_type if check else "unknown", end_found=check.end_found if check else False,
                    content_present=content_present, blank=check.blank if check else None, no_content_reason=no_content)
         if entry.details.get("encrypted") and content_present and a.status is not RecoveryStatus.RECOVERABLE:

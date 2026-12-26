@@ -7,10 +7,13 @@ conservative:
 
 - **Recoverable** only when content was actually reconstructed *and* its
   structure validated (``validated``). A matching signature is never enough.
+- **Complete** only when checksums cover all content and match (PNG, ZIP;
+  ``ValidationResult.verified``). JPEG, videos, PDFs, WAV and text have no
+  checksum: their completeness is "unknown", with the reason.
 - **High** confidence additionally needs a known layout (cluster chain,
   NoFatChain flag, extent tree, or a one-cluster file) or a format whose own
-  checksums prove every byte (PNG chunk CRCs, ZIP member CRCs). Otherwise the
-  layout was *assumed* contiguous and confidence is at most **medium**.
+  checksums prove every byte (PNG chunk CRCs, ZIP member CRCs), and content
+  that was verified or strictly decoded without a contradiction. Otherwise confidence is at most **medium**.
 - Content in space with no allocation information may belong to a file that
   still exists; it is never rated above medium.
 - Nothing is called recovered when the space was reused (overwritten), blank
@@ -22,7 +25,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 
-from recoverx.validation.status import ValidationStatus
+from recoverx.validation.status import ValidationResult, ValidationStatus
 
 
 class RecoveryMethod(str, Enum):
@@ -139,10 +142,12 @@ class Assessment:
     failure_reason: str | None
 
 
-def assess(*, validation: ValidationStatus | None, detail: str, allocation: AllocationStatus, layout: str,
+def assess(*, validation: ValidationResult | None, allocation: AllocationStatus, layout: str,
            file_type: str, end_found: bool, content_present: bool, blank: str | None = None,
-           no_content_reason: str | None = None) -> Assessment:
+           no_content_reason: str | None = None, missing_bytes: int = 0) -> Assessment:
     """Decide confidence / completeness / status from the evidence (see module docstring)."""
+    status = validation.status if validation else None
+    detail = validation.summary() if validation else ""
     if not content_present:
         if allocation is AllocationStatus.REUSED:
             return Assessment(Confidence.NONE, Completeness.NONE, RecoveryStatus.UNRECOVERABLE,
@@ -153,29 +158,29 @@ def assess(*, validation: ValidationStatus | None, detail: str, allocation: Allo
         return Assessment(Confidence.NONE, Completeness.NONE, RecoveryStatus.UNRECOVERABLE,
                           f"content area is {blank}: wiped, TRIMmed or never written")
     unknown_alloc = allocation is AllocationStatus.UNKNOWN
-    if validation is ValidationStatus.VALIDATED:
+    if status is ValidationStatus.VALIDATED:
+        if missing_bytes and (file_type == "text" or not end_found):
+            return Assessment(Confidence.LOW, Completeness.PARTIAL, RecoveryStatus.PARTIALLY_RECOVERABLE,
+                              f"{missing_bytes} bytes of the file have no readable address; the rest is valid")
         if allocation is AllocationStatus.PARTIALLY_REUSED:
             return Assessment(Confidence.LOW, Completeness.UNKNOWN, RecoveryStatus.PARTIALLY_RECOVERABLE,
                               "structure valid, but some clusters now belong to current files")
-        if file_type == "text":  # a text check proves decodability, not that the bytes are the original ones
-            conf = Confidence.MEDIUM
-        elif unknown_alloc:
-            conf = Confidence.MEDIUM
-        elif layout in KNOWN_LAYOUTS or file_type in STRONG_INTEGRITY:
-            conf = Confidence.HIGH
-        else:
-            conf = Confidence.MEDIUM
-        reason = ("no allocation map: this may be a file that still exists" if unknown_alloc else None)
-        return Assessment(conf, Completeness.COMPLETE, RecoveryStatus.RECOVERABLE, reason)
-    if validation is ValidationStatus.PARTIALLY_VALID:
-        return Assessment(Confidence.LOW, Completeness.COMPLETE if end_found else Completeness.PARTIAL,
-                          RecoveryStatus.PARTIALLY_RECOVERABLE, detail)
-    if validation in (ValidationStatus.INCOMPLETE, ValidationStatus.CORRUPTED):
+        proven = layout in KNOWN_LAYOUTS or file_type in STRONG_INTEGRITY
+        checked = validation.verified or validation.no_damage_found
+        conf = Confidence.HIGH if checked and proven and not unknown_alloc else Confidence.MEDIUM
+        reasons = ["no allocation map: this may be a file that still exists"] if unknown_alloc else []
+        if not validation.verified:
+            reasons.append(validation.unverified or "the content was not checked completely")
+        return Assessment(conf, Completeness.COMPLETE if validation.verified else Completeness.UNKNOWN,
+                          RecoveryStatus.RECOVERABLE, "; ".join(reasons) or None)
+    if status is ValidationStatus.PARTIALLY_VALID:
+        return Assessment(Confidence.LOW, Completeness.PARTIAL, RecoveryStatus.PARTIALLY_RECOVERABLE, detail)
+    if status in (ValidationStatus.INCOMPLETE, ValidationStatus.CORRUPTED):
         reason = detail
         if allocation is AllocationStatus.PARTIALLY_REUSED:
             reason = "some clusters now belong to current files (overwritten); " + detail
         return Assessment(Confidence.LOW, Completeness.PARTIAL, RecoveryStatus.PARTIALLY_RECOVERABLE, reason)
-    if validation in (ValidationStatus.UNSUPPORTED, None):
+    if status in (ValidationStatus.UNSUPPORTED, None):
         return Assessment(Confidence.LOW, Completeness.UNKNOWN, RecoveryStatus.NOT_SUPPORTED,
                           detail or "no validator for this file type: content reconstructed but not verified")
     # NOT_VALIDATED (above a safety limit) / FOUND

@@ -22,11 +22,13 @@ is proven); otherwise the file gets a generated name.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from recoverx.engines.allocation import RegionKind, RegionStats
-from recoverx.engines.carving.carver import CarvedCandidate, CarveProgress, CarveSettings, SignatureCarver
-from recoverx.engines.filesystem.common import FsEntry
+from recoverx.engines.carving.carver import (
+    CarvedCandidate, CarvePosition, CarveProgress, CarveSettings, CarveStats, SignatureCarver,
+)
+from recoverx.engines.filesystem.common import FsEntry, read_entries
 from recoverx.engines.filesystem.volumes import SourceLayout
 from recoverx.engines.recovery.model import (
     AllocationStatus, RecoveryCandidate, RecoveryMethod, assess,
@@ -58,9 +60,17 @@ class DeepScanEngine:
 
     def scan(self, source: ByteSource, layout: SourceLayout, on_candidate: Callable[[RecoveryCandidate], None], *,
              include_unmapped: bool = True, source_label: str = "source", id_prefix: str = "REC-",
-             progress: Callable[[CarveProgress], None] | None = None, cancel: CancelToken = NEVER) -> DeepScanStats:
+             progress: Callable[[CarveProgress], None] | None = None, cancel: CancelToken = NEVER,
+             stats: DeepScanStats | None = None, on_checkpoint: Callable[[dict[str, object]], None] | None = None,
+             resume: dict | None = None, known_hashes: dict[str, int] | None = None) -> DeepScanStats:
+        """Search the source. ``stats`` is filled while the scan runs, also when it is cancelled.
+
+        ``on_checkpoint`` receives a JSON-compatible state after every chunk. Pass it back as ``resume``, with the
+        hashes of the results stored so far (hash -> index), to continue; the results are the same as without a break.
+        """
         amap = layout.allocation_map()
-        stats = DeepScanStats(allocation_totals=amap.totals())
+        stats = stats if stats is not None else DeepScanStats()
+        stats.allocation_totals = amap.totals()
         kinds = [RegionKind.UNALLOCATED] + ([RegionKind.UNKNOWN] if include_unmapped else [])
         regions = amap.ranges(*kinds)
         if not layout.volumes:
@@ -77,6 +87,26 @@ class DeepScanEngine:
 
         deleted_by_offset = self._deleted_records(layout)
         region_stats = {RegionKind.UNALLOCATED: RegionStats(), RegionKind.UNKNOWN: RegionStats()}
+        cstats, position = CarveStats(), CarvePosition()
+        if resume:
+            cstats, position = CarveStats(**resume["carve"]), CarvePosition(**resume["position"])
+            for k, v in resume["regions"].items():
+                region_stats[RegionKind(k)] = RegionStats(**v)
+            stats.candidates, stats.named_from_metadata = cstats.candidates, int(resume["named"])
+            stats.by_status = dict(resume["by_status"])
+
+        def copy_stats() -> None:
+            stats.bytes_scanned = cstats.bytes_scanned
+            stats.signature_hits = cstats.signature_hits
+            stats.rejected_signatures = cstats.rejected_signatures
+            stats.embedded_skipped = cstats.embedded_skipped
+            stats.scanned_regions = {k.value: v.as_dict() for k, v in region_stats.items() if v.bytes_total}
+
+        def checkpoint() -> None:
+            if on_checkpoint:
+                on_checkpoint({"carve": asdict(cstats), "position": asdict(position),
+                               "regions": {k.value: asdict(v) for k, v in region_stats.items()},
+                               "named": stats.named_from_metadata, "by_status": dict(stats.by_status)})
 
         def on_chunk(offset: int, data: bytes) -> None:
             kind = amap.kind_at(offset)
@@ -95,19 +125,18 @@ class DeepScanEngine:
             on_candidate(cand)
 
         carver = SignatureCarver(self.settings)
-        cstats = carver.carve(source, deliver, progress=progress, cancel=cancel, regions=regions, on_chunk=on_chunk)
-        stats.bytes_scanned = cstats.bytes_scanned
-        stats.signature_hits = cstats.signature_hits
-        stats.rejected_signatures = cstats.rejected_signatures
-        stats.embedded_skipped = cstats.embedded_skipped
-        stats.scanned_regions = {k.value: v.as_dict() for k, v in region_stats.items() if v.bytes_total}
+        try:
+            carver.carve(source, deliver, progress=progress, cancel=cancel, regions=regions, on_chunk=on_chunk,
+                         stats=cstats, position=position, on_checkpoint=checkpoint, known_hashes=known_hashes)
+        finally:
+            copy_stats()
         return stats
 
     @staticmethod
     def _deleted_records(layout: SourceLayout) -> dict[int, FsEntry]:
         out: dict[int, FsEntry] = {}
         for vol in layout.volumes:
-            for e in vol.entries():
+            for e in read_entries(vol, vol.notes.append):
                 if e.deleted and not e.is_dir and e.extents and e.units_allocated_now == 0:
                     out.setdefault(e.extents[0][0], e)
         return out
@@ -133,7 +162,7 @@ class DeepScanEngine:
             if record.name_reliable:
                 name, path = record.name_hint, record.full_path
         layout_kind = "contiguous_assumed"
-        a = assess(validation=c.validation.status, detail=c.validation.summary(), allocation=allocation,
+        a = assess(validation=c.validation, allocation=allocation,
                    layout=layout_kind, file_type=c.file_type.value, end_found=c.boundary.end_found,
                    content_present=True)
         label = slot.label if slot is not None else "outside partitions"

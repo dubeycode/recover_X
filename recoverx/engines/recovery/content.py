@@ -14,7 +14,7 @@ they are and whether they hold together:
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from recoverx.engines.carving.carver import CarveSettings, boundary_for, sniff_type
 from recoverx.engines.carving.reader import BoundedReader
@@ -27,6 +27,7 @@ from recoverx.validation.validator import validate_candidate
 TEXT_EXTENSIONS = {"txt", "csv", "log", "md", "json", "xml", "html", "htm", "ini", "cfg", "yaml", "yml", "srt",
                    "vcf", "py", "c", "h", "js", "css", "sql"}
 TEXT_CHECK_BYTES = 1 << 20
+TEXT_UNVERIFIED = "plain text has no checksum; whether every line is original cannot be proven"
 
 
 @dataclass
@@ -65,7 +66,8 @@ def _text_check(data: ByteSource) -> ValidationResult:
     if sample.startswith((b"\xff\xfe", b"\xfe\xff")):
         try:
             sample.decode("utf-16")
-            return ValidationResult(ValidationStatus.VALIDATED, "Decodes as UTF-16 text.", checks)
+            return ValidationResult(ValidationStatus.VALIDATED, "Decodes as UTF-16 text.", checks,
+                                    unverified=TEXT_UNVERIFIED)
         except UnicodeDecodeError as exc:
             return ValidationResult(ValidationStatus.CORRUPTED, f"not valid UTF-16 text: {exc}", checks)
     if b"\x00" in sample:
@@ -84,7 +86,8 @@ def _text_check(data: ByteSource) -> ValidationResult:
             except UnicodeDecodeError:
                 return ValidationResult(ValidationStatus.CORRUPTED, "bytes do not decode as text", checks)
     scope = "" if data.size <= TEXT_CHECK_BYTES else f" (first {TEXT_CHECK_BYTES} bytes checked)"
-    return ValidationResult(ValidationStatus.VALIDATED, f"Decodes as {enc} text{scope}.", checks)
+    return ValidationResult(ValidationStatus.VALIDATED, f"Decodes as {enc} text{scope}.", checks,
+                            unverified=TEXT_UNVERIFIED)
 
 
 def check_content(data: ByteSource, *, extension_hint: str, settings: CarveSettings,
@@ -106,14 +109,14 @@ def check_content(data: ByteSource, *, extension_hint: str, settings: CarveSetti
                                       + "; ".join(boundary.notes), ["signature", "structure walk"])
             return ContentCheck(found.value, ext or found.extension, result, False, None, digest)
         result = validate_candidate(found, SliceSource(data, 0, boundary.length), boundary,
-                                    max_decode_bytes=settings.max_decode_bytes)
+                                    max_decode_bytes=settings.max_decode_bytes, cancel=cancel)
         notes = []
         if boundary.end_found and boundary.length < data.size:
             notes.append(f"{data.size - boundary.length} byte(s) after the format's end marker")
         if hinted is not None and hinted is not found:
             notes.append(f"name says .{ext}, content is {found.label}")
         if notes:
-            result = ValidationResult(result.status, result.detail + " (" + "; ".join(notes) + ")", result.checks)
+            result = replace(result, detail=result.detail + " (" + "; ".join(notes) + ")")
         refined = str(boundary.extra.get("ext") or found.extension)
         return ContentCheck(found.value, ext or refined, result, boundary.end_found, None, digest)
     if hinted is not None:
