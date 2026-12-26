@@ -1,3 +1,3 @@
 # What RecoverX needs to run. Exact tested versions: requirements-lock.txt
 PySide6>=6.7,<7        # desktop UI (Qt), strict JPEG check
-Pillow>=10.4,<12       # image decoding for validation and safe previews
+Pillow>=13.0,<14       # image decoding for validation and safe previews
