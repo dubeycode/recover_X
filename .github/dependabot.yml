@@ -3,6 +3,7 @@ updates:
   - package-ecosystem: pip
     directory: /
     schedule: {interval: monthly}
+    versioning-strategy: increase-if-necessary  # no pull request when the allowed range already covers a version
     ignore:
       - dependency-name: setuptools  # pyfatfs (tests) needs pkg_resources, which newer versions no longer contain
   - package-ecosystem: github-actions
