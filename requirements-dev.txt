@@ -1,7 +1,7 @@
 # Development only (not needed to run RecoverX)
 -r requirements.txt
 pytest>=9.2,<10
-ruff>=0.17,<0.18
+ruff>=0.17.8,<0.18
 # Build tools for the optional native module (python -m tools.build_native)
 cmake>=4.5.1
 ninja>=1.13.2
