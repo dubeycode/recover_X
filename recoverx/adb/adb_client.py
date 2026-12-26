@@ -77,7 +77,7 @@ class AdbClient:
             if adb_path is None:
                 raise AdbNotFoundError(
                     "The phone connection is not set up on this computer (adb from Google's Platform-Tools is missing). "
-                    "Open Android Devices and click “Set up phone connection”."
+                    "Open the Phone page and click “Set up phone connection”."
                 )
             runner = _subprocess_runner(adb_path)
         self._runner = runner

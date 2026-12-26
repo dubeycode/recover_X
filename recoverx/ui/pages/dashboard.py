@@ -16,7 +16,7 @@ from recoverx.ui.workers import start_task
 
 class DashboardPage(Page):
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__("Dashboard", "Overview of cases, scans and validated results recorded on this computer.")
+        super().__init__("Overview", "Overview of cases, scans and validated results recorded on this computer.")
         self.ctx = ctx
         grid = QGridLayout()
         grid.setSpacing(12)

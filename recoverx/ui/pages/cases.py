@@ -1,22 +1,23 @@
-"""Cases & New Recovery: authorization capture, case list, active-case selection."""
+"""Cases: authorization capture, case list, active-case selection."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout,
+    QCheckBox, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
 )
 
 from recoverx.core.errors import RecoverXError
 from recoverx.ui.context import AppContext
-from recoverx.ui.widgets import Banner, Card, Page, fill_table, item, make_table, muted
+from recoverx.ui.widgets import Card, Page, fill_table, item, make_table, muted
 
 
 class CasesPage(Page):
     def __init__(self, ctx: AppContext) -> None:
         super().__init__(
-            "Cases & New Recovery",
-            "Every analysis belongs to a case with recorded owner authorization. Create a case, then choose a source.",
+            "Cases",
+            "For repair shops: record a customer job in full. For your own device you do not need this page; RecoverX asks "
+            "one short question instead.",
         )
         self.ctx = ctx
         row = QHBoxLayout()
@@ -69,13 +70,6 @@ class CasesPage(Page):
         list_card.layout_.addLayout(btns)
         row.addWidget(list_card, 3)
         self.body.addLayout(row, 1)
-
-        nxt = QVBoxLayout()
-        nxt.addWidget(Banner(
-            "<b>Next step - choose a source:</b> &nbsp; <b>Android Devices</b> exports files that currently exist in "
-            "shared storage (not deleted internal data). &nbsp; <b>SD Card Recovery</b> analyzes a disk image of a "
-            "card or USB drive and carves deleted JPG/PNG/PDF files. &nbsp; Backup analysis is planned.", info=True))
-        self.body.addLayout(nxt)
 
     def refresh(self) -> None:
         cases = self.ctx.cases.list_cases()

@@ -12,7 +12,7 @@ from recoverx.ui.widgets import Card, Page, fill_table, human_size, item, make_t
 
 class HistoryPage(Page):
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__("Recovery History", "Scan history across all cases and the append-only audit trail of the active case.")
+        super().__init__("History", "Scan history across all cases and the append-only audit trail of the active case.")
         self.ctx = ctx
         scans = Card("Scans")
         self.scans = make_table(["Scan", "Case", "Source", "Status", "Started (UTC)", "Completed (UTC)", "Scanned",

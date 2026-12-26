@@ -42,11 +42,11 @@ class Scenario:
     routes: list[Route] = field(default_factory=list)
 
 
-TO_DELETED = Route("Open Android → Recently deleted", "android", "deleted")
-TO_CURRENT = Route("Open Android → Current files", "android", "current")
-TO_PREVIEWS = Route("Open Android → Deleted photo search", "android", "search")
+TO_DELETED = Route("Find recently deleted files", "android", "deleted")
+TO_CURRENT = Route("Copy files from the phone", "android", "current")
+TO_PREVIEWS = Route("Search for deleted photos", "android", "search")
 TO_HELP = Route("What can I do without the screen?", "android", "help")
-TO_SD = Route("Open SD Card Recovery", "sd")
+TO_SD = Route("Recover a memory card", "sd")
 TO_BACKUP = Route("Backup Analyzer (planned)", "backup")
 
 SCENARIOS: list[Scenario] = [
@@ -177,7 +177,7 @@ SCENARIOS: list[Scenario] = [
                 "Rebuild fragmented files, or recover after a full format or after new files were written.",
                 "Read the card directly: create the image first with a dedicated imaging tool."],
         now=["Stop using the card, and do not run \"repair\" or format it again.",
-             "Image it to another drive, then add the image in SD Card Recovery."],
+             "Image it to another drive, then choose the image under Memory card / USB."],
         routes=[TO_SD],
     ),
     Scenario(

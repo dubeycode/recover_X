@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QSpinBox,
+    QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox,
+    QVBoxLayout, QWidget,
 )
 
 from recoverx.core.config import MiB
 from recoverx.ui.context import AppContext
-from recoverx.ui.widgets import Card, Page, muted
+from recoverx.ui.widgets import Card, DetailsToggle, Page, muted
 
 
 def _mib_spin(lo: int, hi: int) -> QSpinBox:
@@ -22,13 +23,13 @@ def _mib_spin(lo: int, hi: int) -> QSpinBox:
 
 class SettingsPage(Page):
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__("Settings", "Changes apply to new operations. Limits protect against malformed or hostile data.")
+        super().__init__("Settings", "Most people never need to change anything here.")
         self.ctx = ctx
         card = Card()
         form = QFormLayout()
         self.operator = QLineEdit()
         self.adb = QLineEdit()
-        self.adb.setPlaceholderText("Empty: found automatically, or set up on the Android Devices page")
+        self.adb.setPlaceholderText("Empty: found automatically, or set up on the Phone page")
         browse = QPushButton("Browse…")
         browse.clicked.connect(self._browse_adb)
         adb_row = QHBoxLayout()
@@ -46,20 +47,26 @@ class SettingsPage(Page):
         self.same_volume = QCheckBox("Allow exporting to the same drive as the source image file")
         form.addRow("Operator name", self.operator)
         form.addRow("adb.exe path", adb_row)
-        form.addRow("Scan chunk size", self.chunk)
-        form.addRow("Max JPEG candidate size", self.jpeg)
-        form.addRow("Max PNG candidate size", self.png)
-        form.addRow("Max PDF candidate size", self.pdf)
-        form.addRow("Max ZIP / Office candidate size", self.zip)
-        form.addRow("Max MP4 / MOV candidate size", self.mp4)
-        form.addRow("Max WAV candidate size", self.wav)
-        form.addRow("PDF incremental-update look-ahead", self.lookahead)
-        form.addRow("Max bytes decoded for validation/preview", self.decode)
         form.addRow("", self.same_volume)
         card.layout_.addLayout(form)
         card.layout_.addWidget(muted(
             "Same-drive export is off by default so recovered files are never written next to the evidence. "
             "Export into the image's own folder is always refused."))
+        limits_box = QWidget()
+        limits = QFormLayout(limits_box)
+        limits.setContentsMargins(0, 0, 0, 0)
+        limits.addRow(muted("Size limits protect against damaged or hostile data. Changes apply to new scans."))
+        limits.addRow("Scan chunk size", self.chunk)
+        limits.addRow("Max JPEG candidate size", self.jpeg)
+        limits.addRow("Max PNG candidate size", self.png)
+        limits.addRow("Max PDF candidate size", self.pdf)
+        limits.addRow("Max ZIP / Office candidate size", self.zip)
+        limits.addRow("Max MP4 / MOV candidate size", self.mp4)
+        limits.addRow("Max WAV candidate size", self.wav)
+        limits.addRow("PDF incremental-update look-ahead", self.lookahead)
+        limits.addRow("Max bytes decoded for validation/preview", self.decode)
+        card.layout_.addWidget(DetailsToggle(limits_box, label="size limits"))
+        card.layout_.addWidget(limits_box)
         btns = QHBoxLayout()
         save = QPushButton("Save settings")
         save.setObjectName("Primary")
@@ -72,8 +79,16 @@ class SettingsPage(Page):
         card.layout_.addLayout(btns)
         self.data_lbl = muted("")
         card.layout_.addWidget(self.data_lbl)
-        self.body.addWidget(card)
-        self.body.addStretch(1)
+        inner = QWidget()
+        inner.setObjectName("Page")
+        page = QVBoxLayout(inner)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.addWidget(card)
+        page.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(inner)
+        self.body.addWidget(scroll, 1)
 
     def refresh(self) -> None:
         c = self.ctx.config

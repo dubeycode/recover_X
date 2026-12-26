@@ -76,14 +76,14 @@ If Windows blocks a file, do not switch off its protection. Tell the person who 
 TO RECOVER A MEMORY CARD
 RecoverX reads an image (a complete copy) of the card, not the card itself. Make the image first with an
 imaging program, for example FTK Imager: Create Disk Image, type "Raw (dd)". Then open it in RecoverX under
-"SD Card Recovery".
+"Memory card / USB".
 
 IMPORTANT
 - Do not save anything on the card or drive you want to recover from.
 - Save recovered files on a different drive.
 - This is a test version. It has not been tested with real memory cards yet, so keep the original
   card and do not rely on RecoverX as the only way to rescue important files.
-- For phones, open "Android Devices" once and click "Set up phone connection". RecoverX then downloads
+- For phones, open "Phone" once and click "Set up phone connection". RecoverX then downloads
   the free program "adb" from Google (8 MB). Its licence does not allow it to be included here.
 - No USB debugging, or a broken screen? The same page has a help button for that.
 
