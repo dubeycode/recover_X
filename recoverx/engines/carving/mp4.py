@@ -36,7 +36,12 @@ def _extension(brand: bytes) -> str:
     return "mp4"
 
 
-def scan_mp4(reader: BoundedReader) -> Boundary:
+#: Bytes kept of a video whose end and index are both missing. Without the index nothing says how long the file was,
+#: and every such header would otherwise claim (and hash) everything up to the size limit.
+UNINDEXED_BYTES = 64 << 20
+
+
+def scan_mp4(reader: BoundedReader, unindexed_bytes: int = UNINDEXED_BYTES) -> Boundary:
     head = reader.read(0, 16)
     if len(head) < 16 or head[4:8] != b"ftyp":
         return Boundary.reject("no ftyp box")
@@ -66,8 +71,12 @@ def scan_mp4(reader: BoundedReader) -> Boundary:
                         notes=notes, extra=extra())
 
     def truncated(why: str) -> Boundary:
-        return Boundary(plausible=True, length=reader.limit, end_found=False, structure_ok=True,
-                        notes=[f"MP4 end not found: {why}", LIMIT_NOTE], extra=extra(length_is_limit=1))
+        length, notes = reader.limit, [f"MP4 end not found: {why}", LIMIT_NOTE]
+        if b"moov" not in seen and length > unindexed_bytes:
+            length = unindexed_bytes
+            notes.append(f"no index (moov) found: only the first {unindexed_bytes >> 20} MiB are kept")
+        return Boundary(plausible=True, length=length, end_found=False, structure_ok=True, notes=notes,
+                        extra=extra(length_is_limit=1))
 
     while True:
         reader.cancel.raise_if_cancelled()

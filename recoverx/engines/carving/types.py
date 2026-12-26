@@ -25,7 +25,7 @@ class FileType(str, Enum):
                 "mp4": "MP4 / MOV video", "wav": "WAV audio"}[self.value]
 
     @classmethod
-    def from_extension(cls, ext: str) -> "FileType | None":
+    def from_extension(cls, ext: str) -> FileType | None:
         """File type implied by a file-name extension (from filesystem metadata), if any carver handles it."""
         return _BY_EXT.get(ext.lower().lstrip("."))
 
@@ -53,7 +53,7 @@ class Boundary:
     extra: dict[str, int | str] = field(default_factory=dict)
 
     @classmethod
-    def reject(cls, note: str) -> "Boundary":
+    def reject(cls, note: str) -> Boundary:
         return cls(plausible=False, length=0, end_found=False, structure_ok=False, notes=[note])
 
 

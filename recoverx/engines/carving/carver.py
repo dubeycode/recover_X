@@ -123,6 +123,15 @@ class CarveStats:
     by_type: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass
+class CarvePosition:
+    """Where a search stands after a complete chunk; enough to continue it later with the same result."""
+
+    offset: int = -1  # absolute offset of the next chunk; -1 = start
+    skip_until: int = -1
+    zip_members_until: int = -1
+
+
 class SignatureCarver:
     def __init__(self, settings: CarveSettings | None = None) -> None:
         self.settings = settings or CarveSettings()
@@ -141,14 +150,19 @@ class SignatureCarver:
 
     def _hits(self, source: ByteSource, regions: list[tuple[int, int]], cancel: CancelToken,
               progress: Callable[[CarveProgress], None] | None, stats: CarveStats,
-              on_chunk: Callable[[int, bytes], None] | None) -> Iterable[tuple[int, FileType, int]]:
+              on_chunk: Callable[[int, bytes], None] | None, position: CarvePosition,
+              on_checkpoint: Callable[[], None] | None) -> Iterable[tuple[int, FileType, int]]:
         chunk = self.settings.chunk_size
         overlap = _MAX_SIG_LEN - 1
         total = sum(n for _, n in regions)
         done = 0
         for start, length in regions:
             end = start + length
-            pos = start
+            pos = max(start, position.offset)
+            if pos >= end:  # finished before the search was continued
+                done += length
+                continue
+            done += pos - start
             while pos < end:
                 cancel.raise_if_cancelled()
                 want = min(chunk, end - pos)
@@ -170,10 +184,15 @@ class SignatureCarver:
                     if back:
                         if hit < start or not re.match(_PATTERNS[ft], source.read_at(hit, back + 8), re.DOTALL):
                             continue
+                    stats.bytes_scanned = done + rel
                     yield hit, ft, end
+                # Every hit of this chunk has been dealt with: a search can be continued from here.
                 pos += want
                 done += want
                 stats.bytes_scanned = done
+                position.offset = pos
+                if on_checkpoint:
+                    on_checkpoint()
                 if progress:
                     progress(CarveProgress(done, total, stats.candidates, pos, "Scanning signatures"))
 
@@ -186,20 +205,30 @@ class SignatureCarver:
         cancel: CancelToken = NEVER,
         regions: list[tuple[int, int]] | None = None,
         on_chunk: Callable[[int, bytes], None] | None = None,
+        stats: CarveStats | None = None,
+        position: CarvePosition | None = None,
+        on_checkpoint: Callable[[], None] | None = None,
+        known_hashes: dict[str, int] | None = None,
     ) -> CarveStats:
         """Carve ``source`` (or only ``regions`` of it). Raises ``OperationCancelled``; candidates already
         delivered via ``on_candidate`` remain valid partial results. ``on_chunk(offset, bytes)`` sees every
-        byte scanned exactly once (used for region statistics in the same pass)."""
-        stats = CarveStats()
+        byte scanned exactly once (used for region statistics in the same pass).
+
+        ``stats`` and ``position`` are updated while the search runs, so a caller still has them after a cancellation;
+        ``on_checkpoint`` is called whenever they are consistent. To continue a search, pass both back together with
+        the hashes of the candidates already found."""
+        stats = stats if stats is not None else CarveStats()
+        position = position if position is not None else CarvePosition()
         dupes: DuplicateDetector[int] = DuplicateDetector()
-        skip_until = -1
-        zip_members_until = -1
+        for digest, index in (known_hashes or {}).items():
+            dupes.check(digest, index)
         if regions is None:
             regions = [(0, source.size)]
         regions = sorted((max(0, s), min(n, source.size - max(0, s))) for s, n in regions if n > 0 and s < source.size)
-        for offset, ft, region_end in self._hits(source, regions, cancel, progress, stats, on_chunk):
+        for offset, ft, region_end in self._hits(source, regions, cancel, progress, stats, on_chunk,
+                                                  position, on_checkpoint):
             stats.signature_hits += 1
-            if offset < skip_until or (ft is FileType.ZIP and offset < zip_members_until):
+            if offset < position.skip_until or (ft is FileType.ZIP and offset < position.zip_members_until):
                 stats.embedded_skipped += 1
                 continue
             boundary = self._boundary(ft, source, offset, region_end, cancel)
@@ -208,9 +237,10 @@ class SignatureCarver:
                 continue
             if ft is FileType.ZIP:
                 walked = int(boundary.extra.get("walked", boundary.length))
-                zip_members_until = max(zip_members_until, offset + min(walked, boundary.length))
+                position.zip_members_until = max(position.zip_members_until, offset + min(walked, boundary.length))
             data = SliceSource(source, offset, boundary.length)
-            validation = validate_candidate(ft, data, boundary, max_decode_bytes=self.settings.max_decode_bytes)
+            validation = validate_candidate(ft, data, boundary, max_decode_bytes=self.settings.max_decode_bytes,
+                                            cancel=cancel)
             digest = _hash(data, cancel)
             index = stats.candidates
             dup = dupes.check(digest, index)
@@ -219,7 +249,7 @@ class SignatureCarver:
             stats.by_status[validation.status.value] = stats.by_status.get(validation.status.value, 0) + 1
             stats.by_type[ft.value] = stats.by_type.get(ft.value, 0) + 1
             if validation.status is ValidationStatus.VALIDATED:
-                skip_until = max(skip_until, offset + boundary.length)
+                position.skip_until = max(position.skip_until, offset + boundary.length)
             on_candidate(cand)
             if progress:
                 progress(CarveProgress(stats.bytes_scanned, source.size, stats.candidates, offset, f"Validated {ft.value} at 0x{offset:X}"))

@@ -1,4 +1,4 @@
-"""Signature-based file carving (JPEG, PNG, PDF in milestone 1)."""
+"""Signature-based file carving (JPEG, PNG, PDF, ZIP/Office, MP4/MOV, WAV)."""
 
 from recoverx.engines.carving.types import Boundary, FileType
 
