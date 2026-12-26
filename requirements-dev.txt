@@ -3,7 +3,7 @@
 pytest>=8,<9
 ruff>=0.17,<0.18
 # Build tools for the optional native module (python -m tools.build_native)
-cmake>=3.24
+cmake>=4.5.1
 ninja>=1.11
 # Independent FAT implementation used to cross-check RecoverX on images it did not build itself
 # (tests/test_poc_deleted_recovery.py). pyfatfs' dependency "fs" still imports pkg_resources.
