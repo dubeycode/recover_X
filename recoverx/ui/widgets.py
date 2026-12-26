@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QTextBrowser,
-    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTextBrowser,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from recoverx.ui.theme import STATUS_COLORS
@@ -154,6 +155,50 @@ def fill_table(table: QTableWidget, rows: Sequence[Sequence[QTableWidgetItem]]) 
         header.setStretchLastSection(False)
         header.setStretchLastSection(True)
 
+
+
+def local_time(utc: str) -> str:
+    """A stored UTC time as date and time of this computer."""
+    return datetime.fromisoformat(utc).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+class StatusLabel(QLabel):
+    """Takes no room while it has nothing to say."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWordWrap(True)
+        self.setVisible(False)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+        super().setText(text)
+        self.setVisible(bool(text))
+
+
+def emphasize(btn: QPushButton, on: bool) -> None:
+    """Orange for the next step, plain otherwise."""
+    name = "Primary" if on else ""
+    if btn.objectName() != name:
+        btn.setObjectName(name)
+        btn.style().unpolish(btn)
+        btn.style().polish(btn)
+
+
+class DetailsToggle(QPushButton):
+    """"Show details" switch: the widgets given to it are hidden until it is pressed."""
+
+    def __init__(self, *widgets: QWidget, label: str = "details") -> None:
+        super().__init__()
+        self.setObjectName("Link")
+        self.setCheckable(True)
+        self._label, self._widgets = label, list(widgets)
+        self.toggled.connect(self._apply)
+        self._apply(False)
+
+    def _apply(self, on: bool) -> None:
+        self.setText(f"Hide {self._label} ▴" if on else f"Show {self._label} ▾")
+        for w in self._widgets:
+            w.setVisible(on)
 
 
 class RichText(QTextBrowser):

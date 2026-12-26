@@ -48,9 +48,11 @@ QListWidget#Nav {{ background: transparent; border: none; outline: 0; padding: 4
 QListWidget#Nav::item {{ padding: 9px 12px; border-radius: 6px; margin: 1px 0; color: {MUTED}; }}
 QListWidget#Nav::item:hover {{ background: {CHARCOAL}; color: {TEXT}; }}
 QListWidget#Nav::item:selected {{ background: {CHARCOAL_2}; color: {TEXT}; border-left: 3px solid {ACCENT}; }}
+QPushButton#More {{ background: transparent; border: none; color: {MUTED}; text-align: left; padding: 9px 20px; }}
+QPushButton#More:hover, QPushButton#More:focus {{ color: {TEXT}; }}
 QListWidget#Nav::item:disabled {{ color: #4f5a6b; }}
 QWidget#TopBar {{ background: {NAVY_2}; border-bottom: 1px solid {BORDER}; }}
-QLabel#PageTitle {{ font-size: 15pt; font-weight: 600; }}
+QLabel#PageTitle {{ font-size: 17pt; font-weight: 600; }}
 QLabel#PageSubtitle {{ color: {MUTED}; }}
 QLabel#Muted {{ color: {MUTED}; }}
 QLabel#SectionTitle {{ font-size: 11pt; font-weight: 600; padding-top: 4px; }}
@@ -66,12 +68,23 @@ QPushButton#Primary {{ background: {ACCENT}; border: 1px solid {ACCENT}; color: 
 QPushButton#Primary:hover {{ background: {ACCENT_HOVER}; }}
 QPushButton#Primary:disabled {{ background: #5a4434; border-color: #5a4434; color: #a8968a; }}
 QPushButton#Danger {{ border-color: #7a3434; }}
+QPushButton#Link {{ background: transparent; border: none; color: {MUTED}; padding: 4px 2px; text-align: left; }}
+QPushButton#Link:hover, QPushButton#Link:focus {{ color: {ACCENT}; }}
+QFrame#Choice {{ background: {CHARCOAL}; border: 1px solid {BORDER}; border-radius: 14px; }}
+QFrame#Choice:hover {{ background: {CHARCOAL_2}; border-color: {ACCENT}; }}
+QFrame#Choice:focus {{ border: 2px solid {ACCENT}; }}
+QLabel#ChoiceTitle {{ font-size: 13pt; font-weight: 600; }}
 QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {{
     background: {NAVY_2}; border: 1px solid {BORDER}; border-radius: 6px; padding: 6px; selection-background-color: {ACCENT};
 }}
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {ACCENT}; }}
 QComboBox QAbstractItemView {{ background: {CHARCOAL}; border: 1px solid {BORDER}; }}
 QCheckBox::indicator, QListWidget::indicator, QTableWidget::indicator {{ width: 15px; height: 15px; }}
+QTableWidget::indicator:unchecked, QListWidget::indicator:unchecked {{
+    border: 1px solid {MUTED}; border-radius: 3px; background: {NAVY_2}; }}
+QRadioButton {{ spacing: 8px; }}
+QRadioButton::indicator {{ width: 14px; height: 14px; border: 1px solid {MUTED}; border-radius: 8px; background: {NAVY_2}; }}
+QRadioButton::indicator:checked {{ background: {ACCENT}; border-color: {TEXT}; }}
 QTableWidget, QTreeWidget, QListWidget {{
     background: {CHARCOAL}; alternate-background-color: #1f2837; border: 1px solid {BORDER}; border-radius: 6px;
     gridline-color: {BORDER}; selection-background-color: #3a2c22; selection-color: {TEXT};

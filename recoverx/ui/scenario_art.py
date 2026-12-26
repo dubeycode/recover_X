@@ -302,6 +302,24 @@ def _padlock(p: QPainter) -> None:
     _fill(p, hole.simplified(), SCREEN_BOTTOM)
 
 
+def _photo(p: QPainter) -> None:
+    _pen(p, 3)
+    p.drawRoundedRect(QRectF(-24, -18, 48, 36), 5, 5)
+    p.drawPolyline(QPolygonF([QPointF(-20, 13), QPointF(-7, -2), QPointF(2, 7), QPointF(9, 0), QPointF(20, 12)]))
+    p.drawEllipse(QPointF(10, -9), 3.5, 3.5)
+
+
+def _folder(p: QPainter) -> None:
+    path = QPainterPath(QPointF(-24, 17))
+    for x, y in ((-24, -17), (-8, -17), (-3, -11), (24, -11), (24, 17)):
+        path.lineTo(x, y)
+    path.closeSubpath()
+    _pen(p, 3)
+    p.drawPath(path)
+    p.drawLine(QPointF(0, -4), QPointF(0, 9))  # arrow: copy to the computer
+    p.drawPolyline(QPolygonF([QPointF(-6, 4), QPointF(0, 10), QPointF(6, 4)]))
+
+
 def _question(p: QPainter) -> None:
     p.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
     p.setPen(INK)
@@ -309,6 +327,8 @@ def _question(p: QPainter) -> None:
 
 
 GLYPHS: dict[str, Callable[[QPainter], None]] = {
+    "photo": _photo,
+    "folder": _folder,
     "accidental_deletion": _trash,
     "no_backup": _no_cloud,
     "water_damage": _water,
