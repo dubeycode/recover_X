@@ -32,9 +32,10 @@ RecoverX therefore has two independent ways to find deleted content:
 | Area | Method | Kind |
 |---|---|---|
 | SD card / USB **disk images** (`services/scan_service.run_carve_scan`) | JPEG/PNG/PDF signature carving over **every byte of the image** | Raw analysis – but with no allocation map |
-| Android **Current files** (`adb/shared_storage_export.py`) | `find` + `adb pull` in `/sdcard` | Logical file discovery |
+| Android **Copy files** (`adb/shared_storage_export.py`) | `find` + `adb pull` in `/sdcard` | Logical file discovery |
 | Android **Recently deleted** (`adb/deleted_items.py`) | `find` for `.trashed-*` files and recycle-bin folders, `adb pull` | Logical discovery of copies that still exist as files |
-| Android **Photo previews** (`adb/thumbnail_cache.py`) and `adb/deep_scan.py` (module only, not in the UI) | Thumbnail databases / hidden files pulled with ADB, then carved | Logical discovery + carving of *existing* cache files |
+| Android **Deleted-photo search** (`adb/deep_scan.py`, in the UI) and `adb/thumbnail_cache.py` | Trash, recycle bins, thumbnails and hidden caches pulled with ADB; container files carved for embedded **photos (JPEG/PNG), videos (MP4/MOV/3GP), audio (M4A/WAV) and PDFs**; every image matched against the gallery | Logical discovery + multi-type carving of shared-storage cache files |
+| Android **Contacts & messages** (`adb/personal_data_export.py`) | Read-only `content query` of the contacts, SMS and call-log content providers; rows written as vCard 3.0 (`.vcf`) and `.csv` | Logical read of live provider data (not files, not deleted data) |
 
 No code used `os.walk` / `os.listdir` / `pathlib` traversal, MTP or recycle-bin folders on the PC as a "recovery"
 source. All Android work is logical by necessity (see §6).
@@ -176,6 +177,7 @@ exactly what those scans did.
 | QUICK SCAN | `RecoveryService.quick_scan` → `MetadataRecoveryEngine` | Deleted records of FAT/exFAT/ext + validation of their content |
 | DEEP SCAN | `RecoveryService.deep_scan` → `DeepScanEngine` → `SignatureCarver(regions=…)` | Unallocated (and optionally unmapped) bytes |
 | BACKUP RECOVERY | Android page → *Recently deleted* (`adb/deleted_items.py`) | Copies Android or an app still keeps as files. Owner-provided backup archives: not built |
+| PERSONAL DATA | Android page → *Contacts & messages* (`adb/personal_data_export.py`) | Live contacts, SMS and call-log rows via read-only `content query`; written as `.vcf` / `.csv`. Not deleted data |
 | DEVICE ANALYSIS | `RecoveryService.device_analysis` → `analyze_image`; `analyze_android` for phones | Layout, filesystems, allocation totals, encryption flags, capabilities with reasons |
 
 Quick Scan and Deep Scan share no traversal code: one reads records, the other reads free bytes.
@@ -239,7 +241,8 @@ phone's own answer.
 **Deleted photo search (v0.5.0, `adb/deep_scan.py`).** The logical search compares every image with the gallery.
 Evidence of deletion: a trash/recycle-bin copy, or a thumbnail named after a media id that no longer exists in
 MediaStore (Android 10+) / a thumbnail-database record for such an id (Android 9-). "Not in the gallery" alone is
-not treated as deleted.
+not treated as deleted. The scanner writes to a temporary folder (`utils/workspace.py`); only
+`AndroidService.save_photo_search` copies chosen finds to the user's folder, checks their SHA-256 and records them.
 
 ---
 

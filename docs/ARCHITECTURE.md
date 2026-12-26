@@ -58,6 +58,7 @@ The recovery engine architecture, the audit that led to it, the rules and the pr
 | ADB export | Only below `/sdcard` (user 0); root, `Android`, `Android/data`, `Android/obb` refused; remote shell args `shlex.quote`d | User-accessible shared storage only |
 | ADB folder copy | `adb pull` into a local folder name that does not exist yet | adb copies a folder *into* an existing local folder (DCIM/DCIM), *as* a new one otherwise (seen on a real phone) |
 | Recently deleted phone files | One fixed remote `find … -exec stat` lists `.trashed-<expiry>-<name>` files (Android 11+ MediaStore trash) and files inside recycle-bin folders (hidden folder names containing trash/recycle, plus known plain names); classified in Python; Android/data and Android/obb pruned; each file `adb pull`ed to a reserved, never-overwritten local name; original name restored; marker line proves the search completed | The only deleted data a non-rooted modern phone still holds; permanently deleted files are cryptographically erased (FBE per-file keys) and TRIMmed, so the app does not pretend otherwise |
+| Contacts / messages / call log | Read-only `content query` of the contacts, `sms` and `call_log` content providers (fixed URIs and projections, free-text column placed last); rows parsed on the `", <column>="` boundaries the tool inserts, multi-line bodies rejoined; written as vCard 3.0 (`.vcf`) and `.csv`; a provider the `shell` user is refused is reported per-item and skipped, not fatal | These are live provider rows, not files, so `adb pull` cannot reach them; nothing is written to the phone and a lock is never bypassed; deleted contacts/messages are **not** recovered (they sit in app-private databases) |
 | Feasibility | Labels: favorable / possible with limitations / low / not accessible / insufficient evidence, with sampled factors | No validated statistical model exists, so no percentages |
 | Previews | Only on explicit click, decoded by Pillow with a 64 MP pixel limit, thumbnail only | Privacy + decompression-bomb protection |
 | Allocation-aware Deep Scan (v0.4.0) | Carve only unallocated clusters/blocks of parsed filesystems; space without an allocation map only on request and labelled `carved_unmapped` | Carving whole images reported existing files as if recovered |
@@ -105,7 +106,7 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
 
 ## 6d. Status – v0.5.0 (2026-12-22): engine in the app, Android search and probes
 
-- SD Card page: *Device analysis*, *Quick Scan*, *Deep Scan* (+ "also search space without an allocation map",
+- SD Card page (now *Memory card / USB*): *Device analysis* (now *Check image*), *Quick Scan*, *Deep Scan* (+ "also search space without an allocation map",
   off by default) replace the v0.3 whole-image carve; live list shows ID, name, method, allocation, status,
   confidence. Results page: new columns, filter by the six recovery statuses (older scans listed separately),
   *Select recoverable*, full detail panel (`RichText` widget, wraps and scrolls).
@@ -117,6 +118,9 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
   userdata into `/dev/null`, `id`, `getenforce`, `su` lookup (never executed), `/proc/mounts`, crypto and
   bootloader properties.
 - `ThumbnailCacheScanner` remains as a module (tests) but is no longer on a screen.
+- Since 2026-12-26 a search keeps nothing by itself: its copies live in `<data_dir>/temp` (`utils/workspace.py`) and are
+  removed by the next search, another phone, closing the app, or the next start after a crash (a lock file protects a
+  second running RecoverX). Saving is a separate step, `AndroidService.save_photo_search`; only it adds `exports` rows.
 - Fixed after the first run on the owner's phone (Infinix X675): the deleted-photo search hung while copying 1,460
   gallery thumbnails. `AdbClient.run_cancellable` read adb's output only after exit; a multi-file `adb pull` prints a
   line per file, filled the 4 KiB Windows pipe after ~40 files and blocked forever. Output is now drained while
@@ -146,7 +150,7 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
   `ExportService.record_adb_deleted_export` (manifest with original name, phone path, erase date), audit actions
   `adb_deleted_items_scanned / _export_started / _exported / _export_aborted`, report facts for both.
   Exports reuse `export_kind='adb_pull'` (no schema change); the source reference holds the phone path.
-- Android page: *Current files* and *Recently deleted* tabs; shared destination, cancel, progress and log.
+- Android page (now *Phone*): *Current files* (now *Copy files*) and *Recently deleted* tabs; shared destination, cancel, progress and log.
 - Fixed: folder export produced `DCIM/DCIM/...` with real adb (fake ADB in tests mirrored the wrong behaviour;
   it now models real adb).
 - Checked on a real phone (Infinix HOT 11 2022, Android 11, FBE, not rooted): device states, the search command

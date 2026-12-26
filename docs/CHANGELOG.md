@@ -2,6 +2,32 @@
 
 Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) section 6.
 
+## Unreleased
+
+### Added
+- **Back up contacts, text messages and the call log** (Phone → *Contacts & messages*). These are not files, so they are
+  read over USB with Android's own read-only `content query` interface — nothing on the phone is changed and a screen
+  lock is never bypassed. Contacts are saved as a `.vcf` (vCard 3.0) that any phone or Google Contacts can import;
+  messages and calls as `.csv`. A phone that refuses messages or the call log to a USB client is reported for that item
+  and the rest is still saved. Live data only: deleted contacts/messages are not recovered. Schema v5 adds the
+  `adb_content` export kind. (`adb/personal_data_export.py`)
+- **Deep Scan now recovers more than photos from caches.** Container files in shared storage (app caches, thumbnail
+  databases, temp blobs) are carved for embedded **videos (MP4/MOV/3GP), audio (M4A/WAV) and PDF documents** as well as
+  images. Non-image finds are kept as-is and labelled by type; only images are matched against the gallery. App-private
+  storage (`Android/data`, `Android/obb`) is still never read.
+
+### Changed
+- **Deleted photos: results are sorted by type.** A list on the left shows Photos, Videos, Audio, Documents (PDF) and
+  Contacts (`.vcf` files) with their counts, one type at a time; *All types* shows everything. Documents, audio and
+  contact files are a list with name, type, size and source instead of tiles. Saved files go into one folder per type.
+- **Deleted photos: nothing is saved until you click Save.** The search used to write every find to `Documents\RecoverX`
+  at once. It now shows them from temporary copies, which RecoverX deletes, and saves only the group you choose.
+  Folders saved by earlier versions are not touched. Cache files that held embedded pictures are no longer saved along.
+- **Simpler screens.** A Home page with four choices; a menu with four entries, the rest under *More*; one question about
+  permission instead of the case form; one line on the Phone page that says what to do next. Technical details, scan
+  options and size limits are behind "Show …" switches. *Continue last session* opens the last work after a restart.
+- RecoverX looks for a phone once by itself when the Phone page is opened.
+
 ## 0.6.1 – 2026-12-26 (test version)
 
 ### Added

@@ -14,7 +14,7 @@ Source of truth for completed, pending, blocked and verified work. "Verified" me
 | 6 – Backup recovery | Pending | Needs sample backups |
 | 7 – Access Recovery | Pending | Guidance only (ADR-007) |
 | 8 – Device Care | Pending | |
-| 9 – Desktop redesign | Pending | |
+| 9 – Desktop redesign | Started | Screens simplified 2026-12-26 ([design](18-desktop-ui-design.md)). Light theme, scaling and keyboard checks open |
 | 10 – Commercial backend | Pending | Needs owner decisions on hosting, payments and what is sold (ADR-008) |
 | 11 – Technician center | Pending | Cases and consent already exist as a base |
 | 12 – Website and portals | Pending | |

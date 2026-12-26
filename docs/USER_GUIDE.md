@@ -1,5 +1,8 @@
 # RecoverX User Guide (v0.5.0)
 
+> **New after v0.6.1.** Simpler screens: a **Home** page with four choices, a menu of four entries (the rest is under
+> **More**), one question instead of the case form, and technical details only when you ask for them.
+>
 > **New in v0.6.0.** Damaged photos are noticed much more often, scans can be paused and continued, and reports show the
 > recovery status and original names. *Complete* now appears only when it can be proven.
 >
@@ -16,6 +19,7 @@ RecoverX is a Windows desktop program for:
 - **Copying files from an Android phone** (photos, documents, downloads) that are still on the phone.
 - **Recovering recently deleted phone files** that the phone still keeps in its trash ("Recently deleted",
   about 30 days) or in an app's recycle bin, with their original names.
+- **Backing up contacts, text messages and the call log** from a phone to a `.vcf` and `.csv` files, read-only.
 - **Writing a report** of what was examined, found, checked and exported.
 
 It works only on devices and cards you own or are allowed to examine. Everything runs on your computer. Nothing is uploaded.
@@ -87,7 +91,7 @@ This installs **PySide6** (the window/interface) and **Pillow** (checks images).
 
 ### 2.3 Android Platform-Tools (only for phones)
 
-Needed only for Workflow B. Open **Android Devices** and click **Set up phone connection**. After you accept Google's
+Needed only for Workflow B. Open **Phone** and click **Set up phone connection**. After you accept Google's
 terms, RecoverX downloads `adb` (8 MB, once) from Google and checks it. Without internet on that computer, download the
 ZIP elsewhere (RecoverX shows the address) and click **Use a downloaded ZIP…**.
 
@@ -120,23 +124,30 @@ Expected output: `RecoverX 0.3.0 self-test OK: 10 screens constructed`
 
 ## 4. The screens
 
-The menu on the left has these screens. The bar at the top always shows the **active case**.
+The menu on the left has four entries. **More** at the bottom opens the others.
 
 | Screen | Use it to |
 |---|---|
-| **Dashboard** | See totals (cases, scans, files found, validated, exported), recent activity and system status (Python, ADB found?, data folder). *Check connected devices* counts authorized phones. |
-| **How Was Data Lost?** | Click what happened (accidental deletion, water damage, broken screen, factory reset, formatted SD card, …). It shows an honest outlook, what RecoverX can do, what no tool can do, what to do right now, and buttons that open the right screen. The outlook is general guidance, not a measurement of your device. |
-| **Cases & New Recovery** | Create a case and record who authorized the work. Pick the **active case**. Close finished cases. |
-| **Android Devices** | Detect phones, read phone details, copy folders (**Current files** tab), recover recently deleted files (**Recently deleted** tab), find previews of deleted photos checked against the gallery (**Deleted photo search** tab) and see what the phone allows (**Device analysis** tab). |
-| **SD Card Recovery** | Add a disk image, see its hash/layout/feasibility, run **Device analysis**, **Quick Scan** and **Deep Scan**. |
-| **Backup Analyzer (planned)** | Not built yet. The page says so. |
-| **Recovery Results** | See every file found by an SD card scan with its recovery ID, original name, method, allocation, status and confidence; filter, preview, tick and export. |
-| **Recovery History** | All scans ever run (double-click one to open its results) and the history log of the active case. |
-| **Reports** | Create HTML / PDF / CSV reports for the active case and see earlier reports. |
-| **Settings** | Operator name, adb path, size limits, same-drive export option. |
-| **About RecoverX** | Version, what is implemented, known limitations. |
+| **Home** | Choose what you want to get back: recently deleted files, deleted photos, files from a phone, or a memory card / USB drive. **See what is possible** helps with a broken screen, water damage, a factory reset and so on. **Continue last session** opens your last work after a restart. |
+| **Phone** | One line says whether a phone is connected and what to do next. Tabs: **Copy files**, **Recently deleted**, **Deleted photos**, **Contacts & messages** and **Phone check** (what the phone allows). RecoverX looks for a phone once by itself when you open the page. |
+| **Memory card / USB** | Choose the image of the card, then **Quick scan** or **Deep scan**. **Show advanced options** has the hash, partitions, feasibility reasons, file types and **Check image**. |
+| **Found files** | Files found by a card scan: tick, look at the picture, save. **Show technical details** adds recovery ID, method, allocation, confidence and SHA-256. |
 
-**Rule:** every scan, export or phone action needs an **active case with recorded authorization**. If there is none, RecoverX asks you to create or select one.
+Under **More**:
+
+| Screen | Use it to |
+|---|---|
+| **What happened?** | Click what happened. It shows an honest outlook, what RecoverX can do, what no tool can do, what to do right now, and buttons that open the right screen. The outlook is general guidance, not a measurement of your device. |
+| **Cases** | For repair shops: record a customer job in full, change the active case, close finished cases. |
+| **History** | All scans ever run (double-click one to open its results) and the history log of the active case. |
+| **Reports** | Create HTML / PDF / CSV reports for the active case and see earlier reports. |
+| **Overview** | Totals, recent activity and system status (Python, ADB found?, data folder). |
+| **Settings** | Operator name, adb path, same-drive export; the size limits are behind **Show size limits**. |
+| **About** | Version, what is implemented, known limitations. |
+
+**Rule:** every scan, export or phone action needs a recorded permission. The first time, RecoverX asks **Whose phone or
+card is this?** Choose *It is mine*, or *It belongs to someone else, and they gave me permission* and enter the owner's
+name. RecoverX creates the case from this answer. It asks once per session. Backup analysis is not built yet.
 
 ---
 
@@ -153,9 +164,12 @@ The menu on the left has these screens. The bar at the top always shows the **ac
 > RecoverX refuses direct device paths like `\\.\PhysicalDrive1` on purpose: working from an image protects the original card.
 > E01, VHDX, VMDK, QCOW2, ZIP and 7z files are recognised and flagged. Convert them to a raw image first.
 
-### Step 2 – Create a case
+### Step 2 – Permission
 
-**Cases & New Recovery** → fill in:
+For your own card, or a card you have permission for, there is nothing to prepare: RecoverX asks one question when you
+choose the image.
+
+Repair shops can record the full job first under **More → Cases**:
 
 | Field | Example |
 |---|---|
@@ -170,12 +184,14 @@ Never enter PINs or passwords. RecoverX does not need them.
 
 ### Step 3 – Add the image
 
-**SD Card Recovery** → **Add disk image…** → select the image file. RecoverX then (in the background):
+**Memory card / USB** → **Choose image file…** → select the image file. (**How do I make an image?** explains step 1.)
+RecoverX then (in the background):
 
 - opens it **read-only**,
 - calculates its **SHA-256** hash (progress is shown; large images take time),
 - finds the partition table (MBR / GPT / none) and file system (FAT32, exFAT, NTFS, ext, F2FS),
-- samples the data and gives a **feasibility** label with reasons:
+- samples the data and shows the **chances**; the full **feasibility** label and its reasons are under
+  **Show advanced options**:
 
 | Label | Meaning |
 |---|---|
@@ -189,18 +205,19 @@ You can add several images to one case. Choose one in the drop-down list.
 
 ### Step 4 – Analyze and scan
 
-1. **Device analysis** (recommended first): lists the partitions and filesystems, how much space is allocated, free,
+1. **Check image** (optional, under **Show advanced options**): lists the partitions and filesystems, how much space is allocated, free,
    metadata or without an allocation map, and which methods work on this image and why.
-2. **Quick Scan**: reads the card's filesystem for **deleted** files – original name and folder (when the filesystem
+2. **Quick scan** (start here): reads the card's filesystem for **deleted** files – original name and folder (when the filesystem
    proves it), dates, size – checks whether their space was reused, and validates the content. Existing files are
    counted but never listed. Fast (seconds).
-3. **Deep Scan**: tick the file types (JPEG, PNG, PDF, ZIP / Office, MP4 / MOV, WAV) and click **Deep Scan**. It
+3. **Deep scan**: searches for JPEG, PNG, PDF, ZIP / Office, MP4 / MOV and WAV files (choose types under
+   **Show advanced options**). It
    reads only the **free space** byte by byte and finds files even when the filesystem has forgotten them. Tick
    **Also search space without an allocation map** only for cards RecoverX cannot read (e.g. NTFS) – results there
    may be files that still exist and are labelled so.
-4. Watch the progress bar and the live list (recovery ID, name, method, allocation, status, confidence).
+4. Watch the progress bar and the list **Found so far**.
    **Pause** stops reading until you click **Resume**. **Cancel** stops safely; results found so far are kept.
-5. **Continue scan** appears after a Deep Scan was cancelled, or was interrupted because RecoverX or the computer stopped.
+5. **Continue last scan** appears after a Deep Scan was cancelled, or was interrupted because RecoverX or the computer stopped.
    It goes on where the scan ended and keeps the earlier results. It needs the unchanged image, the same settings and
    the same RecoverX version.
 
@@ -208,22 +225,21 @@ Use both: Quick Scan gives names, Deep Scan finds what Quick Scan cannot (e.g. o
 
 ### Step 5 – Review results
 
-Click **View results →** (or open **Recovery Results**).
+Click **Show found files →** (or open **Found files**).
 
-- **Scan** box: choose which scan to show (Quick Scan, Deep Scan or an older v0.3 carving scan). **Show** box: filter
-  by recovery status.
-- Click a row to see all details: recovery ID, original name/path or generated name, storage source, byte offset,
+- First box: which scan to show. Second box: filter by recovery status (only when the scan has more than one).
+- Click a file to see its name, size, status and problem. **Show technical details** adds everything: recovery ID, original name/path or generated name, storage source, byte offset,
   method, allocation, layout, validation, status, confidence, complete/partial, failure reason, times and SHA-256.
 - **Complete: unknown** is normal for photos, videos and PDFs. These formats contain no checksum, so nobody can prove that
   every byte is right. Look at important files yourself. PNG, ZIP and Office files can be proven complete.
-- **Show preview** shows a small picture (JPEG/PNG only). Previews appear only when you click, to protect privacy.
+- **Show picture** shows a small picture (JPEG/PNG only). Previews appear only when you click, to protect privacy.
 
 ### Step 6 – Export
 
-1. Tick files, or use **Select recoverable** (recoverable, has content, not a duplicate), **Select all** or **Clear**.
+1. Tick files, or use **Tick all good files** (recoverable, has content, not a duplicate), **Tick all** or **Clear**.
    Results without content (metadata only, overwritten) cannot be exported; the export message says why.
    Files are saved under their **original name** when the filesystem proved it, otherwise under the recovery ID.
-2. Click **Export checked…** and choose a folder **on a different drive** than the image.
+2. Click **Save ticked files…** and choose a folder **on a different drive** than the image.
 3. RecoverX creates a new folder, writes each file, re-hashes it and compares it with the hash from the scan.
    If the image changed since the scan, that file is refused.
 4. A message shows how many files were exported and where.
@@ -247,7 +263,7 @@ Export rules:
 3. Connect the phone with a USB cable. Unlock it.
 4. When the phone asks **"Allow USB debugging?"**, tick **Always allow from this computer** and tap **Allow**.
 
-**No USB debugging, or a broken screen?** Click **No USB debugging? Broken screen?** on the Android page. In short:
+**No USB debugging, or a broken screen?** Click **Need help?** on the Phone page. In short:
 
 - Files still on the phone can be copied in Windows File Explorer with the phone's **File transfer** mode, without
   RecoverX. The deleted-file searches need USB debugging.
@@ -257,28 +273,29 @@ Export rules:
 
 ### Step 2 – Detect and read the phone
 
-1. Make sure the correct **case is active**.
-2. **Android Devices** → **Refresh devices**. The state column shows:
+1. Open **Phone**. RecoverX looks for a phone once; click **Find my phone** to look again.
+2. The line at the top says what to do:
 
 | State | What to do |
 |---|---|
 | Authorized | Ready |
-| Unauthorized | Accept the USB-debugging prompt on the phone, then Refresh |
-| Offline | Reconnect the cable, then Refresh |
+| Unauthorized | Accept the USB-debugging prompt on the phone, then **Find my phone** |
+| Offline | Reconnect the cable, then **Find my phone** |
 | No permissions | USB driver problem; install the phone maker's USB driver |
 | Recovery / Sideload / Bootloader | Restart the phone normally |
 
-3. Select the phone → **Read device info**: maker, model, Android version, security patch, serial and storage use.
+3. Several phones connected? Choose one in the list that appears.
+4. Optional: **Phone check** tab → **Phone details**: maker, model, Android version, security patch, serial and storage use.
    This is recorded in the case.
 
 ### Step 3 – Copy current files
 
-1. Open the **Current files** tab. **Load folders**: the folders in `/sdcard` are listed (DCIM, Pictures, Documents, Download, …).
+1. Open the **Copy files** tab. **Show folders**: the folders in `/sdcard` are listed (DCIM, Pictures, Documents, Download, …).
 2. Tick the folders you need. The `Android` folder is greyed out because it contains app-private areas
    (`Android/data`, `Android/obb`). Tick **`/sdcard/Android/media`** instead: it holds WhatsApp, Telegram and other
    app photos, videos and documents.
-3. Files are saved on this PC in `Documents\RecoverX` (shown next to **Save to:**). To use another folder, click **Choose destination…** first.
-4. **Export selected folders**. Progress appears in the log box. **Cancel** stops the copy; files already copied stay.
+3. Files are saved on this PC in `Documents\RecoverX` (shown at the bottom). To use another folder, click **Change…** first.
+4. **Copy ticked folders**. Progress appears at the bottom; **Show messages** lists every message. **Cancel** stops the copy; files already copied stay.
 5. Every copied file is hashed and listed in `manifest.csv`.
 
 ### Step 4 – Recover recently deleted files
@@ -288,11 +305,11 @@ it hidden in the same folder for about 30 days ("Recently deleted"). Some apps k
 (WhatsApp `.trash`, MIUI Gallery, Samsung Gallery, Huawei Gallery). RecoverX finds these and copies them with their
 original names. The phone is only read; nothing on it is changed.
 
-1. Open the **Recently deleted** tab → **Find deleted items**.
+1. Open the **Recently deleted** tab → **Find deleted files**.
 2. The list shows each item's original name, size, **the date Android will erase it** (orange = 3 days or less left),
-   who kept it (Android trash or an app recycle bin) and the folder it was deleted from.
-3. All items are ticked. Untick what you don't need, or use **Select all** / **Clear**.
-4. **Recover checked items** (saved in `Documents\RecoverX` unless you chose another folder).
+   and the folder it was deleted from. Point at a name to see who kept it (Android trash or an app recycle bin).
+3. All items are ticked. Untick what you don't need, or use **Tick all** / **Clear**.
+4. **Recover ticked files** (saved in `Documents\RecoverX` unless you chose another folder).
 5. The files are copied with their original names, hashed and listed in `manifest.csv`
    (phone path, original name, SHA-256, date Android would erase it).
 
@@ -303,13 +320,13 @@ cloud backups or the SD card.
 > **Act quickly.** Android erases trashed files automatically when their date passes. Recover them first, before
 > copying large folders.
 
-### Step 5 – Deleted photo search
+### Step 5 – Deleted photos
 
 Android, gallery apps and chat apps keep files a deleted photo can leave behind: the trash, recycle bins, small
 preview copies (thumbnails) and hidden image caches. The search reads them **and compares every image with the
 phone's gallery**, so photos the owner still has are not presented as deleted.
 
-1. Open the **Deleted photo search** tab → **Search phone**. The copies are saved on this PC in `Documents\RecoverX` unless you chose another folder with **Choose destination…** – no window opens.
+1. Open the **Deleted photos** tab → **Search phone**. This only shows what is there: **nothing is saved on this PC yet**.
 2. RecoverX reads the gallery list, searches shared storage, copies the candidates read-only and sorts them:
    - **Deleted (with evidence)** – shown by default: trash / recycle-bin copies (full files), and previews whose
      photo is **no longer in the gallery** (Android 10+ names each thumbnail after its photo's id, so this is exact).
@@ -317,16 +334,50 @@ phone's gallery**, so photos the owner still has are not presented as deleted.
    - **Still in gallery** – copies of photos that still exist.
    The buttons **Deleted · Not in gallery · In gallery · All** above the pictures switch between these groups and
    show how many each holds; **Deleted** is selected first.
+   The list on the left sorts the group by type: **Photos · Videos · Audio · Documents (PDF) · Contacts**, one type at a
+   time, with counts. *Contacts* are contact files (`.vcf`) that were found; the contacts saved on the phone are in the
+   **Contacts & messages** tab. **All types** shows everything in the group.
 3. Click a picture to see its evidence, size, phone path and gallery check under the grid; double-click to open it,
-   or **Open results folder**. The newest message is shown at the bottom; **Log ▾** shows all messages. `manifest.csv` lists every file with its evidence,
-   phone path, gallery check and SHA-256.
+   The newest message is shown at the bottom; **Show messages** lists them all.
+4. Choose the group and type you want (or **All types**) and click **Save these … file(s)**. Only the files shown are
+   saved, in one folder per type (`Photos`, `Videos`, `Documents`…), in `Documents\RecoverX`
+   unless you chose another folder with **Change…**. `manifest.csv` lists every saved file with its evidence, phone path,
+   gallery check and SHA-256. **Open saved folder** shows them.
+
+To show the pictures, RecoverX needs temporary copies (`%LOCALAPPDATA%\RecoverX\temp`). It deletes them when you search
+again, connect another phone or close RecoverX; after a crash, at the next start. **Files you did not save are then gone
+from this PC**; search the phone again to see them.
 
 Be honest with the owner: previews are **small** (usually 100–500 pixels); the full-size photo cannot be rebuilt
 from them. App-private storage cannot be read over USB.
 
-### Step 5b – Device analysis (how deep can recovery go on this phone?)
+### Step 5a – Contacts, messages and the call log
 
-**Device analysis** tab → **Analyze device**. RecoverX asks the phone, read-only: who ADB runs as, SELinux mode,
+Contacts, text messages (SMS) and the call log are **not files** in shared storage, so *Copy files* cannot reach
+them. They live in Android's *content providers* — small databases apps share through a permission-checked interface.
+Android ships a read-only shell command, `content query`, that reads a provider and prints its rows; RecoverX uses only
+that. **Nothing is written, deleted or changed on the phone,** and a locked screen is never bypassed: the phone must be
+unlocked with USB debugging accepted, exactly as for the other tabs.
+
+1. Open the **Contacts & messages** tab. Tick what you want — **Contacts**, **Text messages**, **Call log** (all ticked
+   by default) — and click **Back up ticked items**.
+2. RecoverX saves them in `Documents\RecoverX` (or the folder you chose with **Change…**):
+   - **contacts.vcf** – one vCard 3.0 per person, with every phone number and e-mail. Import it into any phone, or into
+     Google Contacts (contacts.google.com → Import).
+   - **messages.csv** – date, direction (Received / Sent), the other number, and the message text.
+   - **call_log.csv** – date, type (Incoming / Outgoing / Missed…), number, contact name and duration.
+   `manifest.csv` lists each file with how many items it holds and its SHA-256. **Open saved folder** shows them.
+3. Some phones and vendor versions do **not** let a computer read messages or the call log over USB (they refuse the
+   `shell` user). When that happens RecoverX says so for that one item in red and still backs up the rest; contacts are
+   almost always readable.
+
+Honest limits: this reads what the phone **currently holds** — it does not recover *deleted* contacts or messages
+(those sit in app-private databases that USB cannot read without root). Very long message bodies that contain the exact
+text the phone uses to separate columns are the one case the parser may not split cleanly.
+
+### Step 5b – Phone check (how deep can recovery go on this phone?)
+
+**Phone check** tab → **Check phone**. RecoverX asks the phone, read-only: who ADB runs as, SELinux mode,
 whether a `su` (root) binary exists, the filesystem of `/data`, the encryption type, the bootloader state, and it
 **tries to read one block of the raw data partition** (into `/dev/null`; nothing is written). On a normal phone the
 answer is *Permission denied* – the proof that no tool can run a raw Quick/Deep Scan of this phone over USB. With
@@ -498,14 +549,14 @@ Click **Save settings**. Changes apply to new operations and are recorded in the
 |---|---|
 | `python` not recognised | Use the full path: `.\.venv\Scripts\python.exe main.py` |
 | `ModuleNotFoundError: PySide6` | Run the install command in section 2.2 |
-| "One step is missing on this computer" | Android Devices → **Set up phone connection** |
-| Phone not listed | Check the cable (use a data cable), unlock the phone, enable USB debugging, try another USB port, click Refresh. If Windows shows the phone only as a file-transfer device, USB debugging is still off. If it is on and the phone still does not appear, install the phone maker's USB driver (Samsung USB Driver, Google USB Driver for Pixel). |
+| "One step is missing" | Phone → **Set up phone connection** |
+| Phone not listed | Check the cable (use a data cable), unlock the phone, enable USB debugging, try another USB port, click **Find my phone**. If Windows shows the phone only as a file-transfer device, USB debugging is still off. If it is on and the phone still does not appear, install the phone maker's USB driver (Samsung USB Driver, Google USB Driver for Pixel). |
 | No "Allow USB debugging?" prompt | Pull down the phone's notifications → tap the USB notification → choose **File transfer**, then reconnect |
-| A photo deleted in the phone's **Gallery** app is not in **Recently deleted** | Many gallery apps (Infinix, Tecno, itel, some Xiaomi and Samsung versions) keep their own recycle bin in private app storage that USB cannot read without root. On the phone: *Gallery → Recently deleted → Restore*, then copy it from the **Current files** tab. Photos deleted with Google Photos or Files by Google go to Android's trash and are found |
-| **Recovery Results** is empty | This screen lists files found by an **SD Card Recovery** scan only. Files copied or recovered from a phone are complete files and go straight to the folder you chose; the screen shows a link to each of those folders |
+| A photo deleted in the phone's **Gallery** app is not in **Recently deleted** | Many gallery apps (Infinix, Tecno, itel, some Xiaomi and Samsung versions) keep their own recycle bin in private app storage that USB cannot read without root. On the phone: *Gallery → Recently deleted → Restore*, then copy it from the **Copy files** tab. Photos deleted with Google Photos or Files by Google go to Android's trash and are found |
+| **Found files** is empty | After a restart, click **Continue last session** on **Home**. The screen lists files found by a **Memory card / USB** scan only. Files copied or recovered from a phone are complete files and go straight to the folder you chose; the screen shows a link to each of those folders |
 | **Recently deleted** finds nothing | The phone holds no deleted files any more (deleted permanently, trash emptied, or older than about 30 days). Check the owner's Google Photos trash, cloud backups or SD card |
 | Phone shows *Unauthorized* | Accept the prompt on the phone. If none appears: *Developer options → Revoke USB debugging authorizations*, reconnect. |
-| "No active case" message | Create or select a case in **Cases & New Recovery** |
+| RecoverX asks whose phone or card it is | Answer once per session. To go on with earlier work, cancel and click **Continue last session** on **Home** first |
 | "Case not authorized" | The case is closed or has no recorded authorization. Create a new case. |
 | "Destination is on the same drive" | Choose a folder on another drive, or allow it in **Settings** |
 | "Destination is inside the source image's folder" | Choose a different folder |
@@ -515,7 +566,7 @@ Click **Save settings**. Changes apply to new operations and are recorded in the
 | Many *Incomplete* / *Corrupted* results | Normal on heavily used, fragmented or partly overwritten cards |
 | Scan is slow | Large images take time. Cancel is safe and keeps results. Use **Pause** or continue later. Speed is not yet measured on real multi-GB images. |
 | "The path of the destination folder is … characters too long" | Windows limits path lengths. Choose a short folder such as `E:\R` |
-| A scan is shown as interrupted | RecoverX stopped during it. Use **Continue scan** for a Deep Scan |
+| A scan is shown as interrupted | RecoverX stopped during it. Click **Continue last session** on **Home**, then **Continue last scan** on the card page |
 | Something failed unexpectedly | Look in `%LOCALAPPDATA%\RecoverX\logs\recoverx.log.jsonl` |
 
 ---

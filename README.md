@@ -41,7 +41,7 @@ All ten defects of the [audit](docs/01-existing-system-audit.md#4-confirmed-defe
 | Device Analysis (image and Android) with the reason for every unavailable method | ✅ tested |
 | Mandatory proof of concept: delete → invisible → residual bytes → found → exported → SHA-256 equal; negative cases; independent pyfatfs cross-check | ✅ passes |
 | SD Card page: Device analysis, Quick Scan, Deep Scan; Results page with every field, filter by recovery status, export under proven original names | ✅ tested (headless UI tests) |
-| Android **Deleted photo search**: trash, recycle bins, thumbnails and caches compared with the gallery – only items with evidence of deletion shown by default | ✅ tested (simulated Android 11 phone) |
+| Android **Deleted photo search**: trash, recycle bins, thumbnails and caches compared with the gallery – only items with evidence of deletion shown by default; sorted by type (photos, videos, audio, documents, contact files); nothing is saved until you click Save | ✅ tested (simulated Android 11 phone) |
 | Android **Device analysis**: read-only probes (raw read of userdata, encryption, bootloader, root, SELinux) | ✅ tested (simulated phone); ⚠ to be run on a real phone |
 
 ```powershell
@@ -59,13 +59,14 @@ All ten defects of the [audit](docs/01-existing-system-audit.md#4-confirmed-defe
 | Export of explicitly selected shared-storage folders (`adb pull`), hashed + manifest | ✅ tested (fake ADB that copies adb's folder behaviour as observed on a real phone) |
 | **Recently deleted phone files**: Android 11+ trash (`.trashed-*`, ~30 days) and app recycle bins in shared storage, recovered read-only with original names, erase date shown, hashed + manifest | ✅ tested (fake ADB modelled on a real Android 11 phone; search verified on that phone) |
 | **Photo previews from caches** (no root): thumbnail databases (`.thumbdata*`), `.thumbnails` folders and hidden app image caches in shared storage are copied read-only and every preview image is carved out, validated, de-duplicated and shown in a grid; manifest maps each preview to its cache file and offset | ✅ tested (fake ADB with a multi-image thumbnail database) |
+| **Contacts, messages & call log backup** (no root): read over Android's content providers (`content query`, read-only) on an unlocked phone — contacts saved as a `.vcf` (vCard 3.0), messages and call log as `.csv`; a provider the phone refuses to a USB client is reported and the rest still saved; hashed + manifest | ✅ tested (fake ADB modelling `content query`, commas and multi-line bodies) |
 | Raw disk-image registration: read-only, SHA-256, MBR/GPT, FAT/exFAT/NTFS/ext/F2FS identification | ✅ tested |
 | Evidence-based feasibility label (no percentages) | ✅ tested |
 | JPEG / PNG / PDF signature carving with structure walking | ✅ tested |
 | Validation labels: validated, partially valid, corrupted, incomplete, not validated + exact duplicates | ✅ tested |
 | Cancellable background scans with partial results, scan history | ✅ tested |
 | Export to a separate drive, no overwrite, hash re-verification, CSV manifest | ✅ tested |
-| PySide6 UI: Dashboard, How Was Data Lost? (12 situations, honest outlook + right screen), Cases, Android, SD Card, Results, History, Reports, Settings, About | ✅ smoke-tested |
+| PySide6 UI: Home, Phone, Memory card / USB and Found files; under *More*: What happened? (12 situations, honest outlook + right screen), Cases, History, Reports, Overview, Settings, About | ✅ smoke-tested |
 | Case reports: HTML + PDF + CSV (findings, exports, audit), facts vs. assumptions, hashed and audited | ✅ tested (v0.2.0) |
 
 Not yet: NTFS/F2FS metadata, SQLite analysis, backup analysis,
@@ -89,7 +90,7 @@ cd recover_X
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-ADB: *Android Devices → Set up phone connection* downloads it from Google and checks it. RecoverX first looks for `adb.exe` in Settings → `tools\adb.exe`
+ADB: *Phone → Set up phone connection* downloads it from Google and checks it. RecoverX first looks for `adb.exe` in Settings → `tools\adb.exe`
 → `PATH` → `%LOCALAPPDATA%\Android\Sdk\platform-tools`.
 
 ## Run
@@ -109,15 +110,16 @@ ADB: *Android Devices → Set up phone connection* downloads it from Google and 
 
 ## Typical workflow
 
-1. **Cases & New Recovery** → record customer, who authorized the work and the scope → create.
-2. **SD Card Recovery** → *Add disk image…* (create the image first with a dedicated imaging tool;
-   raw `\\.\PhysicalDrive` access is refused) → review hash, layout and feasibility → *Start scan*.
-3. **Recovery Results** → review statuses, preview on request → tick → *Export checked…* to another drive.
-4. **Reports** → choose HTML / PDF / CSV → *Generate report* (default folder `%LOCALAPPDATA%\RecoverX\reports`).
-5. **Android Devices** → *Refresh* → accept the USB-debugging prompt on the phone → *Read device info*
-   → **Current files** tab: *Load folders* → tick e.g. DCIM → *Export*;
-   **Recently deleted** tab: *Find deleted items* → *Recover checked items*;
-   **Photo previews** tab: *Find cache files* → *Extract previews*.
+1. **Home** → choose what you want to get back. The first action asks whose device it is; the answer is recorded.
+2. **Memory card / USB** → *Choose image file…* (create the image first with a dedicated imaging tool;
+   raw `\\.\PhysicalDrive` access is refused) → *Quick scan*, then *Deep scan* if something is missing.
+3. **Found files** → tick → *Save ticked files…* to another drive.
+4. **Phone** → accept the USB-debugging prompt on the phone →
+   **Copy files** tab: *Show folders* → tick e.g. DCIM → *Copy ticked folders*;
+   **Recently deleted** tab: *Find deleted files* → *Recover ticked files*;
+   **Deleted photos** tab: *Search phone*;
+   **Contacts & messages** tab: tick what you want → *Back up ticked items*.
+5. **More → Reports** → HTML / PDF / CSV. Repair shops record the full job under **More → Cases** first.
 
 What RecoverX does **not** promise: files deleted *permanently* from a phone's internal storage (trash emptied,
 older than ~30 days) cannot be recovered over USB on modern Android by any tool (file-based encryption, TRIM).
