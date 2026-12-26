@@ -345,7 +345,7 @@ class ExportService:
 
 
     def record_adb_photo_search(self, case_id: int, serial: str, result: DeepScanResult) -> Path:
-        """Record every file the deleted-photo search kept and write ``manifest.csv`` with its evidence."""
+        """Record the files saved from a deleted-photo search and write ``manifest.csv`` with its evidence."""
         with self.repo.transaction() as conn:
             for it in result.items:
                 ref = f"adb:{serial}:{it.remote_path}" + (f"@0x{it.offset:X}" if it.offset is not None else "")

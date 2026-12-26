@@ -81,6 +81,11 @@ class AppConfig:
         return self.data_dir / "logs"
 
     @property
+    def temp_dir(self) -> Path:
+        """Working copies that are only shown, not saved; emptied by RecoverX itself."""
+        return self.data_dir / "temp"
+
+    @property
     def config_path(self) -> Path:
         return self.data_dir / "config.json"
 

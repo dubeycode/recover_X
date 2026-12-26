@@ -3,25 +3,31 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 from recoverx.adb import platform_tools
 from recoverx.adb.adb_client import AdbClient, locate_adb
 from recoverx.adb.capabilities import CapabilityProber, ProbeResult, report_from_probe
-from recoverx.adb.deep_scan import DeepScanner, DeepScanResult
+from recoverx.adb.deep_scan import CATEGORIES, DeepScanner, DeepScanResult, FoundItem
 from recoverx.adb.deleted_items import DeletedExportResult, DeletedItem, DeletedItemFinder
 from recoverx.adb.device_manager import AndroidDevice, DeviceInfo, DeviceManager
 from recoverx.adb.personal_data_export import DataKind, PersonalDataExporter, PersonalDataResult
 from recoverx.adb.shared_storage_export import PullResult, SharedStorageExporter
 from recoverx.adb.thumbnail_cache import CacheFile, PreviewResult, ThumbnailCacheScanner
 from recoverx.core.config import AppConfig
+from recoverx.core.errors import ExportError
 from recoverx.database.repository import Repository, utc_now
 from recoverx.engines.recovery.analysis import AnalysisReport
 from recoverx.security.authorization import require_authorized_case
 from recoverx.services.export_service import ExportService
 from recoverx.utils.cancel import NEVER, CancelToken
+from recoverx.utils.hashing import sha256_file
+from recoverx.utils.paths import create_unique_dir, open_new_file, require_space, safe_subdir
+from recoverx.utils.workspace import TempWorkspace, remove_leftovers
 
 
 class AndroidService:
@@ -30,6 +36,8 @@ class AndroidService:
         self.config = config
         self.exports = exports
         self._client = client
+        self._workspace: TempWorkspace | None = None  # copies of the photo search that is shown now
+        remove_leftovers(config.temp_dir)
 
     @property
     def client(self) -> AdbClient:
@@ -191,28 +199,79 @@ class AndroidService:
         self,
         case_id: int,
         serial: str,
+        *,
+        progress: Callable[[str], None] | None = None,
+        cancel: CancelToken = NEVER,
+    ) -> DeepScanResult:
+        """Logical search for deleted photos: trash, recycle bins, thumbnails and caches, each compared with the
+        phone's gallery so that copies of photos that still exist are kept apart (read-only on the phone).
+
+        Nothing is saved: the copies stay in a temporary folder until ``discard_photo_search`` or the next search.
+        ``save_photo_search`` copies the chosen ones to the user's folder."""
+        require_authorized_case(self.repo, case_id)
+        DeviceManager(self.client).ensure_authorized(serial)
+        self.repo.audit(case_id, "adb_deleted_photo_search_started", self.config.operator_name,
+                        {"serial": serial})
+        self.discard_photo_search()
+        self._workspace = TempWorkspace(self.config.temp_dir)
+        try:
+            result = DeepScanner(self.client).run(serial, self._workspace.path, "found", progress=progress, cancel=cancel)
+        except Exception as exc:
+            self.discard_photo_search()
+            self.repo.audit(case_id, "adb_deleted_photo_search_aborted", self.config.operator_name,
+                            {"serial": serial, "reason": str(exc)})
+            raise
+        self.repo.audit(case_id, "adb_deleted_photo_search_finished", self.config.operator_name,
+                        {"serial": serial, "found": len(result.items), "gallery_photos": result.gallery_photos,
+                         "duplicates": result.duplicates, "errors": len(result.errors)})
+        return result
+
+    def discard_photo_search(self) -> None:
+        """Delete the temporary copies of the last photo search. Saved files are not touched."""
+        if self._workspace is not None:
+            self._workspace.discard()
+            self._workspace = None
+
+    def save_photo_search(
+        self,
+        case_id: int,
+        serial: str,
+        result: DeepScanResult,
+        items: list[FoundItem],
         dest_parent: Path,
         case_number: str,
         *,
         progress: Callable[[str], None] | None = None,
         cancel: CancelToken = NEVER,
     ) -> DeepScanResult:
-        """Logical search for deleted photos: trash, recycle bins, thumbnails and caches, each compared with the
-        phone's gallery so that copies of photos that still exist are kept apart (read-only on the phone)."""
+        """Copy the chosen finds of a search to a new folder below ``dest_parent``, sorted into one folder per type
+        (Photos, Videos, Documents…), check each copy against its SHA-256 and write ``manifest.csv``. If it fails or is cancelled, the new folder is removed again."""
         require_authorized_case(self.repo, case_id)
-        DeviceManager(self.client).ensure_authorized(serial)
-        self.repo.audit(case_id, "adb_deleted_photo_search_started", self.config.operator_name,
-                        {"serial": serial, "destination": str(dest_parent)})
+        require_space(dest_parent, sum(it.size for it in items))
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        dest = create_unique_dir(dest_parent, f"RecoverX_{case_number}_photo_search_{stamp}")
+        saved: list[FoundItem] = []
         try:
-            result = DeepScanner(self.client).run(serial, dest_parent, f"RecoverX_{case_number}_photo_search_{stamp}",
-                                                  progress=progress, cancel=cancel)
-        except Exception as exc:
-            self.repo.audit(case_id, "adb_deleted_photo_search_aborted", self.config.operator_name,
-                            {"serial": serial, "reason": str(exc)})
+            for n, it in enumerate(items, 1):
+                cancel.raise_if_cancelled()
+                folder = safe_subdir(dest / CATEGORIES[it.category],
+                                     it.local_path.relative_to(result.destination).parts[:-1])
+                folder.mkdir(parents=True, exist_ok=True)
+                path, fh = open_new_file(folder, it.local_path.name)
+                with fh, open(it.local_path, "rb") as src:
+                    shutil.copyfileobj(src, fh, 1024 * 1024)
+                shutil.copystat(it.local_path, path)
+                if sha256_file(path, cancel=cancel) != it.sha256:
+                    raise ExportError(f"{it.local_path.name}: the saved copy differs from the file that was found.")
+                saved.append(replace(it, local_path=path))
+                if progress and n % 50 == 0:
+                    progress(f"Saved {n} of {len(items)} file(s)…")
+            out = replace(result, destination=dest, items=saved)
+            self.exports.record_adb_photo_search(case_id, serial, out)
+        except Exception:
+            shutil.rmtree(dest, ignore_errors=True)  # created above; the finds are still in the temporary folder
             raise
-        self.exports.record_adb_photo_search(case_id, serial, result)
-        return result
+        return out
 
     def scan_thumbnail_caches(self, case_id: int, serial: str) -> list[CacheFile]:
         """List thumbnail databases, thumbnail folders and app image caches in shared storage (read-only)."""

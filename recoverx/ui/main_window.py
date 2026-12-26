@@ -117,7 +117,7 @@ class MainWindow(QMainWindow):
     def go(self, key: str, arg: object = None) -> None:
         if key == "results" and arg is not None:
             self.pages["results"].show_scan(arg)  # type: ignore[attr-defined]
-        android_tabs = {"current": 0, "deleted": 1, "previews": 2, "search": 2, "analysis": 3}
+        android_tabs = {"current": 0, "deleted": 1, "previews": 2, "search": 2, "personal": 3, "analysis": 4}
         if key == "android" and arg in android_tabs:
             self.pages["android"].tabs.setCurrentIndex(android_tabs[arg])  # type: ignore[attr-defined]
         row = self._keys.index(key)
@@ -143,4 +143,5 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         cancel_all_and_wait()
+        self.ctx.android.discard_photo_search()  # finds the user did not save are not kept
         super().closeEvent(event)
