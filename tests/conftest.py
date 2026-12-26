@@ -177,7 +177,7 @@ def make() -> dict:
 
 
 @pytest.fixture
-def data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    d = tmp_path / "appdata"
+def data_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    d = tmp_path_factory.mktemp("d") / "app"  # short: report folders must fit the Windows path limit on every PC
     monkeypatch.setenv("RECOVERX_DATA_DIR", str(d))
     return d
