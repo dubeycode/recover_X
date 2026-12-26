@@ -8,4 +8,4 @@ ninja>=1.11
 # Independent FAT implementation used to cross-check RecoverX on images it did not build itself
 # (tests/test_poc_deleted_recovery.py). pyfatfs' dependency "fs" still imports pkg_resources.
 pyfatfs==1.1.0
-setuptools<70
+setuptools<85
