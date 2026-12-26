@@ -41,7 +41,7 @@ from recoverx.engines.carving.types import FileType
 from recoverx.sources.disk_image import DiskImageSource
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.utils.hashing import sha256_file
-from recoverx.utils.paths import create_unique_dir, open_new_file, safe_component
+from recoverx.utils.paths import create_unique_dir, open_new_file, safe_subdir
 from recoverx.validation.status import ValidationStatus
 
 log = logging.getLogger(__name__)
@@ -220,9 +220,7 @@ class ThumbnailCacheScanner:
 
     def _pull(self, serial: str, cf: CacheFile, root: Path, result: PreviewResult,
               cancel: CancelToken) -> CopiedCache | None:
-        local_dir = root
-        for seg in cf.folder.split("/") if cf.folder else []:
-            local_dir = local_dir / safe_component(seg)
+        local_dir = safe_subdir(root, cf.folder.split("/"))
         local_dir.mkdir(parents=True, exist_ok=True)
         path, fh = open_new_file(local_dir, cf.name)  # reserves a free name; never overwrites
         fh.close()
@@ -240,9 +238,7 @@ class ThumbnailCacheScanner:
     def _carve(self, copied: CopiedCache, result: PreviewResult, seen: set[str], carver: SignatureCarver,
                cancel: CancelToken) -> None:
         cf = copied.cache
-        out_dir = result.previews_dir
-        for seg in cf.folder.split("/") if cf.folder else []:
-            out_dir = out_dir / safe_component(seg)
+        out_dir = safe_subdir(result.previews_dir, cf.folder.split("/"))
         found: list[CarvedCandidate] = []
         try:
             with DiskImageSource(copied.local_path) as src:

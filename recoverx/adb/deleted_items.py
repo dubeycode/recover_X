@@ -31,7 +31,9 @@ from recoverx.adb.shared_storage_export import SHARED_ROOTS, normalize_shared_pa
 from recoverx.core.errors import AdbError, OperationCancelled, PathPolicyError
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.utils.hashing import sha256_file
-from recoverx.utils.paths import create_unique_dir, open_new_file, safe_component
+from recoverx.utils.paths import (
+    create_unique_dir, open_new_file, require_space, safe_component, safe_subdir,
+)
 
 log = logging.getLogger(__name__)
 
@@ -176,13 +178,12 @@ class DeletedItemFinder:
                 raise PathPolicyError(f"{it.remote_path} is not a normalized shared-storage path.")
         if not dest_parent.is_dir():
             raise PathPolicyError(f"Destination does not exist: {dest_parent}")
+        require_space(dest_parent, sum(it.size for it in items))
         dest = create_unique_dir(dest_parent, folder_name)
         result = DeletedExportResult(dest)
         for n, it in enumerate(items, 1):
             cancel.raise_if_cancelled()
-            local_dir = dest / safe_component(it.source.value)
-            for seg in it.folder.split("/") if it.folder else []:
-                local_dir = local_dir / safe_component(seg)
+            local_dir = safe_subdir(dest / safe_component(it.source.value), it.folder.split("/"))
             local_dir.mkdir(parents=True, exist_ok=True)
             path, fh = open_new_file(local_dir, it.original_name)  # reserves a free name; never overwrites
             fh.close()

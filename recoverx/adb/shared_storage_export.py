@@ -16,7 +16,9 @@ internal storage.
 from __future__ import annotations
 
 import logging
+import os
 import posixpath
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,7 +27,7 @@ from recoverx.adb.adb_client import AdbClient
 from recoverx.core.errors import PathPolicyError
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.utils.hashing import sha256_file
-from recoverx.utils.paths import create_unique_dir, is_within, safe_component, unused_path
+from recoverx.utils.paths import create_unique_dir, is_within, unused_path
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +107,9 @@ class SharedStorageExporter:
             res = self.client.run_cancellable(["pull", "-a", remote, str(target)], serial=serial, cancel=cancel)
             if res.returncode != 0:
                 result.errors.append(f"{remote}: {(res.stderr or res.stdout).strip()[:500]}")
+                if os.name == "nt" and re.search(r"too long|cannot create|No such file", res.stderr or ""):
+                    result.errors.append(f"{remote}: some files may be missing because their path on this computer "
+                                         "would be too long. Export again to a short folder such as D:\\Recovered.")
             target.mkdir(exist_ok=True)  # an empty or failed pull still gets its folder
             for f in sorted(target.rglob("*")):
                 cancel.raise_if_cancelled()

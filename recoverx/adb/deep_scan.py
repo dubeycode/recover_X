@@ -43,13 +43,13 @@ from recoverx.adb.adb_client import AdbClient
 from recoverx.adb.deleted_items import DeletedSource, _relative
 from recoverx.adb.deleted_items import classify as classify_deleted
 from recoverx.adb.shared_storage_export import normalize_shared_path
-from recoverx.core.errors import AdbError, OperationCancelled, PathPolicyError
+from recoverx.core.errors import AdbError, DeviceDisconnectedError, OperationCancelled, PathPolicyError
 from recoverx.engines.carving.carver import CarvedCandidate, CarveSettings, SignatureCarver
 from recoverx.engines.carving.types import FileType
 from recoverx.sources.disk_image import DiskImageSource
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.utils.hashing import sha256_file
-from recoverx.utils.paths import create_unique_dir, open_new_file, safe_component
+from recoverx.utils.paths import create_unique_dir, fits, open_new_file, safe_component, safe_subdir
 from recoverx.validation import image_validator  # noqa: F401 - sets Pillow's decompression-bomb limit
 from recoverx.validation.status import ValidationStatus
 
@@ -454,7 +454,8 @@ class DeepScanner:
             chars = 0
             for cand in cands:
                 name = posixpath.basename(cand.remote_path)
-                if safe_component(name) != name or name.casefold() in names or (local_dir / name).exists():
+                if safe_component(name) != name or name.casefold() in names or not fits(local_dir / name) \
+                        or (local_dir / name).exists():
                     singles.append((cand, local_dir))  # needs a local name of its own
                     continue
                 names.add(name.casefold())
@@ -481,7 +482,7 @@ class DeepScanner:
                     singles.append((cand, local_dir))
             if got == 0 and res.returncode != 0 and re.search(r"device .*not found|no devices|offline",
                                                               res.stderr or "", re.IGNORECASE):
-                raise AdbError("The phone was disconnected during the copy. Reconnect it and start the scan again.")
+                raise DeviceDisconnectedError("The phone was disconnected during the copy. Reconnect it and start the scan again.")
             copied += len(batch)
             if progress:
                 progress(f"Copied {copied} of {total} file(s)…")
@@ -712,10 +713,7 @@ def _compare(fp: tuple[int, int, tuple[int, ...]] | None, gallery: list[tuple[in
 
 
 def _local_dir(root: Path, phone_folder: str) -> Path:
-    out = root
-    for seg in phone_folder.split("/") if phone_folder else []:
-        out = out / safe_component(seg)
-    return out
+    return safe_subdir(root, phone_folder.split("/"))
 
 
 def _place(src: Path, directory: Path, name: str) -> Path:
