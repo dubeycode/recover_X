@@ -203,7 +203,7 @@ def build(out: Path) -> Path:
     verify(part)
     part.replace(target)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii")
+    target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii", newline="\n")
     print(f"{target}  {target.stat().st_size / 1e6:.0f} MB\nSHA-256 {digest}")
     return target
 
