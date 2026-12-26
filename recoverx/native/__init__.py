@@ -11,13 +11,14 @@ import ctypes
 import logging
 import os
 import sys
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-MEDIA_ABI = 1  # RX_MEDIA_ABI in native/cpp/include/rx_media.h
+MEDIA_ABI = 2  # RX_MEDIA_ABI in native/cpp/include/rx_media.h
 _INTACT, _DAMAGED = 0, 1
 
 
@@ -33,6 +34,16 @@ class _RxJpegReport(ctypes.Structure):  # rx_jpeg_report
         ("progressive", ctypes.c_int32), ("offset", ctypes.c_uint64), ("units_ok", ctypes.c_uint64),
         ("units", ctypes.c_uint64), ("message", ctypes.c_char * 160),
     ]
+
+
+class _RxSignatureHit(ctypes.Structure):  # rx_signature_hit
+    _fields_ = [("offset", ctypes.c_uint64), ("type", ctypes.c_int32), ("reserved", ctypes.c_int32)]
+
+
+SIGNATURE_TYPES = ("jpeg", "png", "pdf", "zip", "mp4", "wav")  # rx_signature_type, in the order of the numbers
+_SCAN_OK, _SCAN_FULL = 0, 1
+_local = threading.local()
+_SCAN_CAPACITY = 1 << 16  # hits per block; more than this and the caller uses its own search for that block
 
 
 def library_path(name: str) -> Path:
@@ -57,6 +68,10 @@ def _media() -> tuple[ctypes.CDLL | None, str]:
         lib.rx_check_jpeg.restype = ctypes.c_int32
         lib.rx_check_jpeg.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_int32),
                                       ctypes.POINTER(_RxJpegReport)]
+        lib.rx_find_signatures.restype = ctypes.c_int32
+        lib.rx_find_signatures.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_uint32,
+                                           ctypes.POINTER(_RxSignatureHit), ctypes.c_size_t,
+                                           ctypes.POINTER(ctypes.c_size_t)]
     except (OSError, AttributeError) as exc:  # refused by Windows, wrong architecture, or not our library
         log.warning("native media module not usable: %s", exc)
         return None, str(exc)
@@ -82,3 +97,25 @@ def check_jpeg(data: bytes) -> JpegReport | None:
         text += f" (at byte {report.offset}"
         text += f", after {report.units_ok} of {report.units} picture blocks)" if report.units else ")"
     return JpegReport(verdict == _INTACT, text)
+
+
+def find_signatures(data: bytes, limit: int, types: tuple[str, ...]) -> list[tuple[int, str]] | None:
+    """Positions below ``limit`` where a header of one of ``types`` starts, as ``(offset, type)`` in order of position.
+
+    The same result as the regular expressions of ``recoverx.engines.carving.carver``, or None when the module cannot
+    answer (not built, or more hits than fit the buffer): the caller then searches the Python way.
+    """
+    lib, _reason = _media()
+    if lib is None or not isinstance(data, bytes):
+        return None
+    mask = 0
+    for name in types:
+        mask |= 1 << SIGNATURE_TYPES.index(name)
+    hits = getattr(_local, "hits", None)  # one buffer per thread, not one allocation per block
+    if hits is None:
+        hits = _local.hits = (_RxSignatureHit * _SCAN_CAPACITY)()
+    count = ctypes.c_size_t(0)
+    status = lib.rx_find_signatures(data, len(data), limit, mask, hits, _SCAN_CAPACITY, ctypes.byref(count))
+    if status != _SCAN_OK:  # _SCAN_FULL or a refused call
+        return None
+    return [(hits[i].offset, SIGNATURE_TYPES[hits[i].type]) for i in range(count.value)]

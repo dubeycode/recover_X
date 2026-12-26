@@ -14,7 +14,7 @@ where the implementation deliberately differs from them. Update the **Status** s
   end-marker search uses `bytes.find`, CRC uses `zlib.crc32`, hashing uses `hashlib`. Python only runs per
   *candidate*, not per byte. Measured Deep Scan: ≈240 MiB/s (docs/RECOVERY_ENGINE.md §7.4).
 - **Rust is deferred** until profiling shows a bottleneck that Python can't fix. One optional C++ module checks JPEG data
-  strictly ([06-cpp-architecture.md](06-cpp-architecture.md)); RecoverX works without it.
+  strictly and searches signatures for Deep Scan (same result as the Python search) ([06-cpp-architecture.md](06-cpp-architecture.md)); RecoverX works without it.
   The `ByteSource` interface (`size`, `read_at`) is the seam: a native reader or scanner can be swapped in without
   touching services or UI. Candidates for a native module later: raw-device reading, fragment reassembly, ext4/F2FS parsing.
 

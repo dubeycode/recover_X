@@ -51,6 +51,9 @@ jobs:
       - run: python main.py --self-test
       - name: The portable package can be built and starts
         run: python -m tools.build_portable
+      - name: Speed of the signature search, Python against C++
+        if: matrix.native
+        run: python -m tools.benchmark_signature_search --mib 128
       - name: How reliably damage in photos is noticed
         run: python -m tools.measure_damage_detection
 

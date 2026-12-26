@@ -22,7 +22,7 @@ extern "C" {
 #endif
 
 /* Raise this number whenever the structs or the meaning of a value change. Python refuses any other number. */
-#define RX_MEDIA_ABI 1
+#define RX_MEDIA_ABI 2
 
 enum rx_verdict {
     RX_INTACT = 0,      /* every coded picture block was decoded and the data ends exactly where it must */
@@ -44,6 +44,27 @@ typedef struct rx_jpeg_report {
 } rx_jpeg_report;
 
 RX_API uint32_t rx_media_abi(void);
+
+/* Signature search: where can a file of a known type start? */
+enum rx_signature_type { RX_SIG_JPEG = 0, RX_SIG_PNG = 1, RX_SIG_PDF = 2, RX_SIG_ZIP = 3, RX_SIG_MP4 = 4, RX_SIG_WAV = 5 };
+
+enum rx_scan_result {
+    RX_SCAN_OK = 0,
+    RX_SCAN_FULL = 1,         /* more hits than `capacity`: `count` is the real number, `hits` holds the first ones */
+    RX_SCAN_BAD_ARGUMENT = -1
+};
+
+typedef struct rx_signature_hit {
+    uint64_t offset;  /* byte offset of the first byte of the header pattern (for MP4: the "f" of "ftyp") */
+    int32_t type;     /* rx_signature_type */
+    int32_t reserved;
+} rx_signature_hit;
+
+/* Report every header in data[0 .. limit) in order of position. A header may read bytes up to `size` (so a header that
+ * begins just before `limit` is found whole). `type_mask` has bit N set for rx_signature_type N. Matches of one type
+ * never overlap, as with a regular-expression search. */
+RX_API int32_t rx_find_signatures(const uint8_t *data, size_t size, size_t limit, uint32_t type_mask,
+                                  rx_signature_hit *hits, size_t capacity, size_t *count);
 
 /* Decode the entropy-coded data of a JPEG completely, without producing pixels.
  * `cancel` may be NULL; a non-zero value stops the check. Returns the verdict, also stored in `report`. */

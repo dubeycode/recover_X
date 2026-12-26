@@ -5,6 +5,8 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
 ## 0.6.1 – 2026-12-26 (test version)
 
 ### Added
+- **C++ signature search** for Deep Scan (`native/cpp/src/signature_scan.cpp`, interface version 2): the same result as
+  the Python search, used when the native module is built. Not measured yet; see `tools/benchmark_signature_search.py`.
 - **Set up phone connection:** on a computer without `adb`, RecoverX downloads Google's official package after the user
   agreed, checks it and uses it. A ZIP downloaded by hand works too.
 - Help on the Android page: how to allow USB debugging, what is possible without it, and what to do with a broken or

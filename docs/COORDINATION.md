@@ -20,4 +20,5 @@ When several people work at the same time, each area of the code has one owner p
 - 2026-12-26 portable ZIP (tools/build_portable.py, packaging/licenses/, CI step): starts without installed Python; the full test suite also passes on the packaged runtime. Not tried on a second PC.
 - 2026-12-26 first CI run fixed: empty areas in JPEG data are noticed (validation/jpeg_strict.py), short test data folder; Pillow 13, pytest 9; setuptools stays below 70 (pyfatfs). 316 pass, 12 skipped; with the C++ module on GitHub 325 pass, 3 skipped.
 - 2026-12-26 test version v0.6.0 published as a GitHub pre-release with the portable ZIP.
+- 2026-12-26 C++ signature search for Deep Scan (native/cpp/src/signature_scan.cpp, ABI 2, carver `native_search`, tests/test_native_scan.py, tools/benchmark_signature_search.py, CI step). Written without a compiler on the development PC: first compile and test happen in CI. 328 pass, 14 skipped locally.
 - 2026-12-26 v0.6.1 published as a GitHub pre-release: one-click adb set-up (adb/platform_tools.py, tests/test_platform_tools.py), phone help dialog, corrected broken/black screen advice. 326 pass, 12 skipped.

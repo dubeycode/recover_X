@@ -35,6 +35,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from recoverx import native
 from recoverx.engines.carving.jpeg import SIGNATURE as JPEG_SIG
 from recoverx.engines.carving.jpeg import scan_jpeg
 from recoverx.engines.carving.mp4 import scan_mp4
@@ -84,6 +85,7 @@ class CarveSettings:
     )
     pdf_update_lookahead: int = 4 << 20
     max_decode_bytes: int = 64 << 20
+    native_search: bool = True  # use the C++ signature search when it is available (same result, faster)
 
 
 @dataclass
@@ -148,6 +150,17 @@ class SignatureCarver:
         reader = BoundedReader(source, offset, limit, cancel)
         return boundary_for(ft, reader, self.settings.pdf_update_lookahead)
 
+    def _native_found(self, data: bytes, want: int) -> list[tuple[int, FileType]] | None:
+        """The headers in ``data[:want]`` from the C++ module, in the order the regular expressions would give them
+        (type by type), or None when the module cannot answer this block."""
+        hits = native.find_signatures(data, want, tuple(ft.value for ft in self.settings.file_types))
+        if hits is None:
+            return None
+        by_type: dict[str, list[tuple[int, FileType]]] = {}
+        for offset, name in hits:
+            by_type.setdefault(name, []).append((offset, FileType(name)))
+        return [hit for ft in self.settings.file_types for hit in by_type.get(ft.value, [])]
+
     def _hits(self, source: ByteSource, regions: list[tuple[int, int]], cancel: CancelToken,
               progress: Callable[[CarveProgress], None] | None, stats: CarveStats,
               on_chunk: Callable[[int, bytes], None] | None, position: CarvePosition,
@@ -171,12 +184,14 @@ class SignatureCarver:
                     break
                 if on_chunk:
                     on_chunk(pos, data[:want])
-                found: list[tuple[int, FileType]] = []
-                for ft, rx in self._regexes:
-                    for m in rx.finditer(data):
-                        if m.start() >= want:  # belongs to the next chunk (seen again there)
-                            break
-                        found.append((m.start(), ft))
+                found = self._native_found(data, want) if self.settings.native_search else None
+                if found is None:
+                    found = []
+                    for ft, rx in self._regexes:
+                        for m in rx.finditer(data):
+                            if m.start() >= want:  # belongs to the next chunk (seen again there)
+                                break
+                            found.append((m.start(), ft))
                 found.sort(key=lambda h: h[0] - _LOOKBEHIND.get(h[1], 0))
                 for rel, ft in found:
                     back = _LOOKBEHIND.get(ft, 0)

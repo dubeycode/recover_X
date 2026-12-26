@@ -1,6 +1,6 @@
 # 08 – Native bridge design
 
-**State: in use for one optional module** (`recoverx/native`, [06-cpp-architecture.md](06-cpp-architecture.md)).
+**State: in use for one optional module with two functions (JPEG check, signature search)** (`recoverx/native`, [06-cpp-architecture.md](06-cpp-architecture.md)).
 
 The directive lists operations such as `start_scan`, `pause_scan` and `restore_selected_files`. They belong to the
 **Python session service**, which owns the database, authorization and export rules. Native modules stay small and
