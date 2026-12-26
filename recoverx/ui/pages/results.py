@@ -1,4 +1,4 @@
-"""Recovery Results: review candidates, preview on request, export to a separate destination."""
+"""Found files: review candidates, preview on request, export to a separate destination."""
 
 from __future__ import annotations
 
@@ -9,19 +9,19 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from recoverx.core.errors import RecoverXError
 from recoverx.engines.recovery.model import AllocationStatus, RecoveryMethod, RecoveryStatus
 from recoverx.services.export_service import ExportSummary
 from recoverx.ui.context import AppContext
-from recoverx.ui.widgets import Banner, Card, Page, fill_table, human_size, item, make_table, muted, RichText
+from recoverx.ui.widgets import Banner, Card, DetailsToggle, Page, fill_table, human_size, item, local_time, make_table, muted, RichText
 from recoverx.ui.workers import Task, start_task
 from recoverx.validation.image_validator import render_thumbnail
 from recoverx.validation.status import ValidationStatus
 
-_SCAN_TYPES = {"quick_scan": "Quick Scan", "deep_scan": "Deep Scan", "signature_carving": "Carving (v0.3)"}
+_SCAN_TYPES = {"quick_scan": "Quick scan", "deep_scan": "Deep scan", "signature_carving": "Carving (v0.3)"}
 
 
 def _folder_link(path: str) -> str:
@@ -35,6 +35,10 @@ def _folder_link(path: str) -> str:
 _COLS = ["", "Recovery ID", "Name", "Type", "Size", "Method", "Allocation", "Status", "Confidence", "Detail"]
 _STATUS_STYLE = {"recoverable": "validated", "partially_recoverable": "partially_valid", "metadata_found": "incomplete",
                  "unrecoverable": "corrupted", "not_supported": "not_validated", "backup_available": "validated"}
+
+
+_TECHNICAL_COLUMNS = (1, 5, 6, 8, 9)  # recovery ID, method, allocation, confidence, detail
+_SIMPLE_FIELDS = {"File name", "Type", "Size", "Recovery status", "Complete / partial", "Problem"}
 
 
 def status_of(r: dict) -> tuple[str, str]:
@@ -54,9 +58,8 @@ def _enum_label(enum, value) -> str:
 
 class ResultsPage(Page):
     def __init__(self, ctx: AppContext) -> None:
-        super().__init__("Recovery Results", "Each result shows how it was found (method), whether its space is free or "
-                                             "reused (allocation), its validation and a recovery status. Validation does "
-                                             "not prove a file is the original.")
+        super().__init__("Found files", "Tick the files you want and save them to another drive. Open important files "
+                                        "yourself: no check can prove that a file is the original.")
         self.ctx = ctx
         self.rows: list[dict] = []
         self.task: Task | None = None
@@ -66,24 +69,18 @@ class ResultsPage(Page):
         self.scan_combo = QComboBox()
         self.scan_combo.currentIndexChanged.connect(self.load_findings)
         self.filter_combo = QComboBox()
-        self.filter_combo.addItem("All statuses", None)
-        for s in RecoveryStatus:
-            self.filter_combo.addItem(s.label, s.value)
-        for v in ValidationStatus:
-            self.filter_combo.addItem(f"Older scans: {v.label}", f"legacy:{v.value}")
+        self.filter_combo.addItem("All files", None)
         self.filter_combo.currentIndexChanged.connect(self.load_findings)
-        top.addWidget(QLabel("Scan:"))
         top.addWidget(self.scan_combo, 2)
-        top.addWidget(QLabel("Show:"))
         top.addWidget(self.filter_combo, 1)
         self.body.addLayout(top)
         self.empty_banner = Banner("", info=True)
         self.empty_banner.setVisible(False)
         self.empty_banner.label.setOpenExternalLinks(True)  # destination folders open in Explorer
         self.body.addWidget(self.empty_banner)
-        self.scan_combo.setPlaceholderText("No scans in this case")
+        self.scan_combo.setPlaceholderText("No scans yet")
 
-        split = QSplitter(Qt.Orientation.Horizontal)
+        split = self.split = QSplitter(Qt.Orientation.Horizontal)
         left = QWidget()
         ll = QVBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
@@ -92,18 +89,18 @@ class ResultsPage(Page):
         ll.addWidget(self.table)
         sel = QHBoxLayout()
         self.select_btns: list[QPushButton] = []
-        for label, fn in (("Select recoverable", self.select_validated), ("Select all", lambda: self._check_all(True)),
+        for label, fn in (("Tick all good files", self.select_validated), ("Tick all", lambda: self._check_all(True)),
                           ("Clear", lambda: self._check_all(False))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             sel.addWidget(b)
             self.select_btns.append(b)
         sel.addStretch(1)
-        self.export_btn = QPushButton("Export checked…")
+        self.export_btn = QPushButton("Save ticked files…")
         self.export_btn.setObjectName("Primary")
         self.export_btn.clicked.connect(self.export)
         self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(lambda: self.task and self.task.cancel())
         sel.addWidget(self.export_btn)
         sel.addWidget(self.cancel_btn)
@@ -115,20 +112,37 @@ class ResultsPage(Page):
         ll.addWidget(self.summary)
         split.addWidget(left)
 
-        prev = Card("Details & preview")
-        self.detail = RichText("Select a candidate.")
-        prev.layout_.addWidget(self.detail, 2)
-        self.preview_btn = QPushButton("Show preview")
-        self.preview_btn.setToolTip("Previews are shown only on request, to avoid displaying private content unnecessarily.")
-        self.preview_btn.clicked.connect(self.preview)
-        prev.layout_.addWidget(self.preview_btn)
+        prev = Card()
         self.image = QLabel()
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.image.setMinimumHeight(260)
+        self.image.setWordWrap(True)
+        self.image.setMinimumHeight(160)
         prev.layout_.addWidget(self.image, 2)
+        self.preview_btn = QPushButton("Show picture")
+        self.preview_btn.setToolTip("Pictures are shown only on request, to avoid displaying private content unnecessarily.")
+        self.preview_btn.clicked.connect(self.preview)
+        prev.layout_.addWidget(self.preview_btn)
+        self.detail = RichText("Click a file to see more about it.")
+        prev.layout_.addWidget(self.detail, 2)
+        self.details_btn = DetailsToggle(label="technical details")
+        self.details_btn.toggled.connect(self._show_technical)
+        prev.layout_.addWidget(self.details_btn)
         split.addWidget(prev)
         split.setSizes([900, 420])
+        split.setStretchFactor(0, 2)
+        split.setStretchFactor(1, 1)
         self.body.addWidget(split, 1)
+        self.body.addStretch(0)
+        self._show_technical(False)
+
+    def _show_technical(self, on: bool) -> None:
+        for col in _TECHNICAL_COLUMNS:
+            self.table.setColumnHidden(col, not on)
+        mode = QHeaderView.ResizeMode.Interactive if on else QHeaderView.ResizeMode.Stretch
+        self.table.horizontalHeader().setSectionResizeMode(2, mode)  # the name takes the free space
+        if on:
+            self.table.setColumnWidth(2, 180)
+        self._selection_changed()
 
     # ------------------------------------------------------------------ data
     def show_scan(self, scan_id: int | None) -> None:
@@ -142,10 +156,10 @@ class ResultsPage(Page):
         self.scan_combo.clear()
         if case:
             for s in self.ctx.scans.list_scans(case.id):
+                state = "" if s["status"] == "completed" else f" ({s['status']})"
                 self.scan_combo.addItem(
-                    f"Scan #{s['id']} · {_SCAN_TYPES.get(s['scan_type'], s['scan_type'])} · {s['status']} · "
-                    f"{s['findings_count']} result(s) · {Path(s['source_path']).name} · "
-                    f"{s['started_at'].replace('T', ' ')[:19]}", s["id"])
+                    f"{_SCAN_TYPES.get(s['scan_type'], s['scan_type'])}{state} · {Path(s['source_path']).name} · "
+                    f"{s['findings_count']} file(s) · {local_time(s['started_at'])}", s["id"])
         idx = self.scan_combo.findData(want)
         self.scan_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.scan_combo.blockSignals(False)
@@ -154,32 +168,50 @@ class ResultsPage(Page):
 
     def _update_empty_banner(self) -> None:
         case = self.ctx.active_case
-        if self.scan_combo.count() > 0:
+        has_scans = self.scan_combo.count() > 0
+        self.split.setVisible(has_scans)
+        self.scan_combo.setVisible(has_scans)
+        if has_scans:
             self.empty_banner.setVisible(False)
             return
         if not case:
-            text = ("<b>No active case.</b> Create or select one under <b>Cases &amp; New Recovery</b>. This screen then "
-                    "lists the files found by its SD card scans.")
+            text = ("<b>Nothing here yet.</b> Start on the <b>Home</b> page. To see files from an earlier session, click "
+                    "<b>Continue last session</b> there, or choose the session under <b>More → Cases</b>.")
         else:
-            text = ("<b>No SD card scans in this case yet.</b> This screen lists files found by <b>SD Card Recovery</b> "
-                    "(a scan of a memory-card or USB-drive image). Files copied or recovered from a phone are already "
-                    "complete files, so they are not listed here; they are in the folder you chose:")
+            text = ("<b>No memory card scans yet.</b> Files found on a memory card or USB drive appear here. Files copied "
+                    "from a phone are already saved in these folders:")
             copies = self.ctx.exports.phone_copies(case.id)
             if copies:
                 what = {"deleted": "Recovered deleted items", "previews": "Photo previews from caches",
-                        "photo_search": "Deleted photo search (deleted, with evidence)"}
+                        "photo_search": "Deleted photos (with evidence)",
+                        "personal_data": "Contacts, messages and call log"}
                 lines = [f"{what.get(c['kind'], 'Copied phone folders')}: "
                          f"{c['files']} file(s) → {_folder_link(c['destination'])}" for c in copies[:5]]
                 text += "<br>• " + "<br>• ".join(lines)
             else:
-                text += "<br>• Nothing has been copied from a phone in this case yet."
-            text += "<br>Every action is in <b>Recovery History</b>; <b>Reports</b> lists every file with its SHA-256."
+                text += "<br>• Nothing has been copied from a phone yet."
         self.empty_banner.set_text(text)
         self.empty_banner.setVisible(True)
+
+    def _fill_filter(self, rows: list[dict]) -> None:
+        """Offer only the statuses that occur in this scan."""
+        want = self.filter_combo.currentData()
+        counts: dict[tuple[str, str], int] = {}
+        for r in rows:
+            counts[status_of(r)] = counts.get(status_of(r), 0) + 1
+        self.filter_combo.blockSignals(True)
+        self.filter_combo.clear()
+        self.filter_combo.addItem(f"All files ({len(rows)})", None)
+        for (key, label), n in sorted(counts.items(), key=lambda kv: -kv[1]):
+            self.filter_combo.addItem(f"{label} ({n})", key)
+        self.filter_combo.setCurrentIndex(max(0, self.filter_combo.findData(want)))
+        self.filter_combo.blockSignals(False)
+        self.filter_combo.setVisible(len(counts) > 1)
 
     def load_findings(self) -> None:
         sid = self.scan_combo.currentData()
         all_rows = self.ctx.scans.findings(sid) if sid is not None else []
+        self._fill_filter(all_rows)
         status = self.filter_combo.currentData()
         self.rows = [r for r in all_rows if status is None or status_of(r)[0] == status]
         table_rows = []
@@ -202,9 +234,10 @@ class ResultsPage(Page):
             label = status_of(r)[1]
             by[label] = by.get(label, 0) + 1
         dup = sum(1 for r in all_rows if r["duplicate_of"])
-        self.summary.setText(f"{len(all_rows)} result(s): " + ", ".join(f"{k} {v}" for k, v in sorted(by.items()))
+        self.summary.setText(f"{len(all_rows)} file(s) found: " + ", ".join(f"{k} {v}" for k, v in sorted(by.items()))
                              + (f" · {dup} exact duplicate(s)" if dup else ""))
-        self.detail.setText("Select a candidate.")
+        self.detail.setText("Click a file to see more about it.")
+        self.preview_btn.setVisible(False)
         self.image.clear()
         idle = self.task is None
         self.export_btn.setEnabled(bool(self.rows) and idle)
@@ -237,7 +270,9 @@ class ResultsPage(Page):
         meta = json.loads(r["metadata_json"] or "{}") if r["metadata_json"] else {}
         times = meta.get("times") or {}
         offset = (f"{r['source_offset']:,} (0x{r['source_offset']:X})" if r["source_offset"] >= 0 else "none (no content)")
+        technical = self.details_btn.isChecked()
         rows = [
+            ("File name", r["original_name"] or r["filename"]),
             ("Recovery ID", r["recovery_id"] or f"#{r['id']}"),
             ("Original name", r["original_name"] or "not known (generated name used)"),
             ("Original path", r["original_path"] or ""),
@@ -254,13 +289,14 @@ class ResultsPage(Page):
             ("Recovery status", status_of(r)[1]),
             ("Confidence", r["confidence"] or "not rated (older scan)"),
             ("Complete / partial", r["completeness"] or ""),
-            ("Failure reason", r["failure_reason"] or ""),
+            ("Problem", r["failure_reason"] or ""),
             ("Times", " · ".join(f"{k} {v}" for k, v in times.items())),
             ("SHA-256", r["content_hash"] or "none – no content was reconstructed"),
         ]
-        self.detail.setText("".join(f"<b>{escape(k)}:</b> {escape(str(v))}<br>" for k, v in rows if v))
+        self.detail.setText("".join(f"<b>{escape(k)}:</b> {escape(str(v))}<br>" for k, v in rows
+                                    if v and (technical or k in _SIMPLE_FIELDS)))
         has_content = bool(r["content_hash"])
-        self.preview_btn.setEnabled(has_content and r["file_type"] in ("jpeg", "png"))
+        self.preview_btn.setVisible(has_content and r["file_type"] in ("jpeg", "png"))
 
     def preview(self) -> None:
         r = self._current()
@@ -280,7 +316,12 @@ class ResultsPage(Page):
                 return
             self.image.setPixmap(QPixmap.fromImage(QImage.fromData(png)))
 
-        start_task(work, on_result=done, on_error=lambda e: self.image.setText(f"Preview unavailable: {e}"))
+        def failed(e: str) -> None:
+            self.image.setText("This picture is damaged and cannot be shown.")
+            self.image.setToolTip(e)
+
+        self.image.setToolTip("")
+        start_task(work, on_result=done, on_error=failed)
 
     # ---------------------------------------------------------------- export
     def export(self) -> None:
@@ -290,9 +331,9 @@ class ResultsPage(Page):
         ids = [self.table.item(i, 0).data(Qt.ItemDataRole.UserRole) for i in range(self.table.rowCount())
                if self.table.item(i, 0).checkState() == Qt.CheckState.Checked]
         if not ids:
-            QMessageBox.information(self, "Export", "Tick the candidates to export.")
+            QMessageBox.information(self, "Export", "Tick the files you want to save.")
             return
-        d = QFileDialog.getExistingDirectory(self, "Export destination (use a different drive than the source)")
+        d = QFileDialog.getExistingDirectory(self, "Where should the files be saved? Choose a different drive than the card image")
         if not d:
             return
         dest = Path(d)
@@ -307,12 +348,12 @@ class ResultsPage(Page):
         def on_progress(p) -> None:
             i, n, name = p
             self.progress.setValue(i)
-            self.summary.setText(f"Exporting {name} ({i + 1}/{n})")
+            self.summary.setText(f"Saving {name} ({i + 1}/{n})")
 
         def done(s: ExportSummary) -> None:
-            msg = f"Exported {s.exported} file(s) to {s.destination}\nManifest: {s.manifest}"
+            msg = f"Saved {s.exported} file(s) to:\n{s.destination}"
             if s.cancelled:
-                msg = "Export cancelled.\n" + msg
+                msg = "Cancelled.\n" + msg
             if s.failed:
                 msg += "\n\nFailed:\n" + "\n".join(s.failed[:20])
             QMessageBox.information(self, "Export", msg)
@@ -322,10 +363,10 @@ class ResultsPage(Page):
             self.task = None
             self.progress.setVisible(False)
             self.export_btn.setEnabled(True)
-            self.cancel_btn.setEnabled(False)
+            self.cancel_btn.setVisible(False)
 
         self.export_btn.setEnabled(False)
-        self.cancel_btn.setEnabled(True)
+        self.cancel_btn.setVisible(True)
         self.task = start_task(
             lambda p, c: self.ctx.exports.export_findings(case.id, ids, dest, progress=lambda *a: p(a), cancel=c),
             on_result=done, on_progress=on_progress, on_error=lambda e: QMessageBox.warning(self, "Export failed", e),

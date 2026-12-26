@@ -298,18 +298,18 @@ def test_pause_and_continue_buttons(env):
     ctx.set_active_case(case)
     page = SdScanPage(ctx)
     page.refresh()
-    assert page.resume_btn.isHidden() and not page.pause_btn.isEnabled()
+    assert page.resume_btn.isHidden() and page.pause_btn.isHidden()
     token = CancelToken()
     ctx.recovery.deep_scan(case.id, src.id, cancel=token, on_candidate=lambda _c: token.cancel())
     page.refresh()
     assert not page.resume_btn.isHidden()
     page.resume_scan()
     page.toggle_pause()
-    assert page.pause_btn.text() == "Resume"
+    assert not page.pause_btn.isHidden() and page.pause_btn.text() == "Resume"
     page.toggle_pause()
     assert page.pause_btn.text() == "Pause"
     from test_ui_smoke import _wait
 
     _wait(app, page)
-    assert "completed: 6 result(s)" in page.op_lbl.text()
+    assert "Deep scan finished: 6 file(s) found" in page.op_lbl.text()
     assert page.resume_btn.isHidden()
