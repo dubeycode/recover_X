@@ -139,6 +139,61 @@ def test_scenario_page_routes_to_the_right_screen(app, data_dir):
     win.close()
 
 
+def test_dialogs_are_readable_with_a_light_windows_theme(app):
+    from PySide6.QtGui import QColor, QPalette
+
+    from recoverx.ui.theme import STYLESHEET
+
+    light = QPalette(QColor("#f0f0f0"))
+    for dialog in (QtWidgets.QMessageBox(), QtWidgets.QDialog()):
+        dialog.setPalette(light)
+        dialog.setStyleSheet(STYLESHEET)
+        dialog.resize(200, 100)
+        assert dialog.grab().toImage().pixelColor(3, 3).lightness() < 80
+
+
+def test_phone_connection_is_set_up_from_the_android_page(app, data_dir, monkeypatch):
+    """A computer without adb: the page offers the set-up instead of an error, and finds adb afterwards."""
+    from recoverx.adb import platform_tools
+    from recoverx.ui.context import AppContext
+    from recoverx.ui.main_window import MainWindow
+    from recoverx.ui.pages import android as android_page
+
+    installed = []
+
+    def install(folder, zip_path, *, progress, cancel):
+        progress("Downloading from Google… 50 %")
+        installed.append(folder)
+        return platform_tools.installed_adb(folder)
+
+    monkeypatch.setattr(platform_tools, "install", install)
+    monkeypatch.setattr(platform_tools, "supported", lambda: True)
+    monkeypatch.setattr("recoverx.services.android_service.locate_adb", lambda _c, d: d / "adb.exe" if installed else None)
+    monkeypatch.setattr(android_page.QMessageBox, "warning", lambda *a: pytest.fail(a[2]))
+    answers = [None, "download"]
+    monkeypatch.setattr(android_page.AndroidPage, "_ask_setup", lambda _self: answers.pop(0))
+
+    ctx = AppContext(AppConfig.load())
+    win = MainWindow(ctx)
+    win.go("android")
+    page = win.pages["android"]
+    assert page.setup_btn.isVisibleTo(win)
+    page.refresh_devices()  # declined
+    assert page.task is None and not installed
+    page.refresh_devices()
+    _wait(app, page)
+    assert installed == [ctx.config.data_dir]
+    assert not page.setup_btn.isVisibleTo(win) and "ready" in page.status_lbl.text()
+
+    win.go("scenarios")
+    win.pages["scenarios"].select("broken_screen")
+    win.pages["scenarios"].detail.route_btns[0].click()
+    dialogs = page.findChildren(android_page.QDialog)
+    assert win.stack.currentWidget() is page and len(dialogs) == 1
+    dialogs[0].reject()
+    win.close()
+
+
 def test_android_photo_search_and_device_analysis_tabs(app, data_dir, tmp_path, monkeypatch):
     """Deleted-photo search hides gallery copies by default; Device analysis shows the phone's raw-read answer."""
     from test_photo_search import FakePhone
