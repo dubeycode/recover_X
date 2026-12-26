@@ -2,7 +2,7 @@
 
 Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) section 6.
 
-## 0.6.0 – not released yet
+## 0.6.0 – 2026-12-26 (test version)
 
 ### Fixed
 - Damaged photos, videos and PDFs were called complete (D-01).

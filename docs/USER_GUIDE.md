@@ -62,7 +62,7 @@ RecoverX never shows a "recovery percentage". It tells you what it found and how
 
 You need **Windows 10 or 11 (64-bit)**. Administrator rights are not needed.
 
-**Portable version (recommended):** right-click `RecoverX-<version>-portable.zip`, choose *Extract All*, and double-click
+**Portable version (recommended):** download it from [Releases](https://github.com/dubeycode/recover_X/releases), right-click `RecoverX-<version>-portable.zip`, choose *Extract All*, and double-click
 `RecoverX.cmd` in the extracted folder. Python and all libraries are inside, so skip 2.1, 2.2 and section 3. If the
 window does not appear, run `Check RecoverX.cmd`. The steps below are for running from source.
 

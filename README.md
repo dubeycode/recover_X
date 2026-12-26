@@ -73,6 +73,8 @@ GIF/WebP/BMP/AVI carving, fragment reassembly, signed installer. See [docs/ARCHI
 
 ## Portable version: nothing to install
 
+**[Download the latest test version](https://github.com/dubeycode/recover_X/releases)**
+
 `RecoverX-<version>-portable.zip` runs on 64-bit Windows 10 and 11 without Python, a compiler or administrator rights:
 extract it and double-click `RecoverX.cmd`. Build it with `python -m tools.build_portable`
 ([details](docs/23-build-and-packaging.md)). The steps below are only for developers.

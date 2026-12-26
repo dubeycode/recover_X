@@ -20,6 +20,7 @@
   when the phone's own folder names are too long; a short destination such as `E:\R` helps.
 - No NTFS or F2FS records. Formats: [10-file-system-support.md](10-file-system-support.md).
 - Media are decoded in the main process (ADR-004 open).
-- The C++ module has never been run (see [06-cpp-architecture.md](06-cpp-architecture.md)).
-- The portable package has only been started on the development PC.
+- The C++ module is tested on GitHub only and is not part of the portable package (see
+  [06-cpp-architecture.md](06-cpp-architecture.md)).
+- The portable package has only been started on the development PC and on GitHub's Windows computers.
 - Not tested on images of real cards. Not a certified forensic tool.

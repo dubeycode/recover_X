@@ -19,7 +19,7 @@ Source of truth for completed, pending, blocked and verified work. "Verified" me
 | 11 – Technician center | Pending | Cases and consent already exist as a base |
 | 12 – Website and portals | Pending | |
 | 13 – Security and regression | Pending | |
-| 14 – Release engineering | Started | Portable ZIP done 2026-12-26 (`tools/build_portable.py`). Installer needs a code-signing certificate |
+| 14 – Release engineering | Started | Portable ZIP done 2026-12-26 (`tools/build_portable.py`) and published as test version v0.6.0. Installer needs a code-signing certificate |
 
 ## Needed from the owner
 

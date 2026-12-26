@@ -1,6 +1,7 @@
 # 23 – Build and packaging
 
-**State: a portable ZIP can be built and works on the development PC. Not tried on another PC yet. No installer.**
+**State: a portable ZIP can be built and works on the development PC and on GitHub's Windows computers.
+Not tried on a customer's PC yet. No installer.**
 
 | Tool | On the development PC (2026-12-26) |
 |---|---|
