@@ -13,7 +13,7 @@ The package is split so that recovery algorithms never import the UI:
 - ``recoverx.ui``          PySide6 desktop interface
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 #: Recorded with every scan so results can be traced to the exact engine logic.
-ENGINE_VERSION = "recovery-0.4.0"
+ENGINE_VERSION = "recovery-0.5.0"

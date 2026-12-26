@@ -1,11 +1,32 @@
 [project]
 name = "recoverx"
-version = "0.5.0"
+version = "0.6.0"
 description = "Authorized Android data access and removable-storage recovery for Windows"
+readme = "README.md"
 requires-python = ">=3.12"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
+
+[project.urls]
+Repository = "https://github.com/dubeycode/recover_X"
+Issues = "https://github.com/dubeycode/recover_X/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
 filterwarnings = ["ignore:.*pkg_resources.*:DeprecationWarning", "ignore:Deprecated call to `pkg_resources:DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+# E501: a few long lines read better unbroken. UP042/UP046: `(str, Enum)` and `Generic` are used on purpose.
+# E741/B905: harmless here.
+ignore = ["E501", "E741", "B905", "UP042", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/benchmark_baseline.py" = ["B023"]  # the lambdas are called at once
+"tests/*" = ["UP031"]
