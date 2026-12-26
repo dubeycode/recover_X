@@ -83,7 +83,9 @@ IMPORTANT
 - Save recovered files on a different drive.
 - This is a test version. It has not been tested with real memory cards yet, so keep the original
   card and do not rely on RecoverX as the only way to rescue important files.
-- Android functions also need "adb" from Google (Android SDK Platform-Tools). Set its path in Settings.
+- For phones, open "Android Devices" once and click "Set up phone connection". RecoverX then downloads
+  the free program "adb" from Google (8 MB). Its licence does not allow it to be included here.
+- No USB debugging, or a broken screen? The same page has a help button for that.
 
 RecoverX keeps its settings and results in %LOCALAPPDATA%\\RecoverX.
 To remove RecoverX, delete the extracted folder and that folder.
