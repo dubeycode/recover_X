@@ -3,6 +3,9 @@
 Living document. It merges the *Product Concept v1.0* PDF and the *Master Development Prompt*, and records
 where the implementation deliberately differs from them. Update the **Status** section with every milestone.
 
+> RecoverX 2.0 planning starts from this document: [03-system-architecture.md](03-system-architecture.md),
+> [DECISIONS.md](DECISIONS.md), [PROGRESS.md](PROGRESS.md).
+
 ## 1. Language decision: Python now, native code only when measured
 
 - The whole product is **Python 3.12 + PySide6** (both source documents agree on this).
@@ -10,7 +13,8 @@ where the implementation deliberately differs from them. Update the **Status** s
   (a single alternation of all types loses the regex prefix scan and ran at only ~25–47 MiB/s – corrected in v0.4.0),
   end-marker search uses `bytes.find`, CRC uses `zlib.crc32`, hashing uses `hashlib`. Python only runs per
   *candidate*, not per byte. Measured Deep Scan: ≈240 MiB/s (docs/RECOVERY_ENGINE.md §7.4).
-- **C++/Rust is deferred** until profiling on real multi-GB images shows a bottleneck that Python can't fix.
+- **Rust is deferred** until profiling shows a bottleneck that Python can't fix. One optional C++ module checks JPEG data
+  strictly ([06-cpp-architecture.md](06-cpp-architecture.md)); RecoverX works without it.
   The `ByteSource` interface (`size`, `read_at`) is the seam: a native reader or scanner can be swapped in without
   touching services or UI. Candidates for a native module later: raw-device reading, fragment reassembly, ext4/F2FS parsing.
 
@@ -18,7 +22,8 @@ where the implementation deliberately differs from them. Update the **Status** s
 
 ```
 ui/            PySide6 pages, theme, QThreadPool workers (cancellable)
-services/      case, scan, recovery (Quick/Deep/Device Analysis), export, android, report  ← the only API the UI calls
+services/      case, scan, session (states, checkpoints), source_identity,
+               recovery (Quick/Deep/Device Analysis), export, android, report  ← the only API the UI calls
 security/      authorization gate (every service checks it)
 engines/       allocation.py (allocation map, region classes)
                filesystem/ (partition analyzer, fat, exfat, ext4, volumes)
@@ -68,7 +73,7 @@ The recovery engine architecture, the audit that led to it, the rules and the pr
 |---|---|
 | PySide6 | Desktop UI (required by both documents) |
 | Pillow | Full decoding to validate JPEG/PNG and to render bounded previews |
-| pytest | Tests |
+| pytest, ruff, cmake, ninja (dev only) | Tests, lint, optional C++ module |
 | pyfatfs 1.1.0 (dev only, `requirements-dev.txt`) | Independent FAT implementation to cross-check the engine on images RecoverX did not write |
 
 Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
@@ -81,11 +86,21 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
 | 2 | Reports: PDF + CSV case report (methods, findings, limitations, hashes, facts vs. assumptions) | ✅ done (v0.2.0) |
 | 3 | Core recovery engine: FAT12/16/32, exFAT, ext2/3/4 parsers, allocation maps, Quick Scan (deleted records), allocation-aware Deep Scan, ZIP/DOCX/MP4/MOV/WAV carvers, candidate model, Device Analysis, proof of concept | ✅ engine done (v0.4.0) – **UI integration next** |
 | 3b | UI integration: SD Card page modes, Results columns; Android Deleted photo search + Device analysis | ✅ done (v0.5.0) |
-| 3c | Report columns for the new fields; verification on an owner's real SD card and phone | next |
+| 3c | Report columns for the new fields ✅ (v0.6.0); verification on an owner's real SD card and phone | next |
 | 4 | More carvers: GIF, BMP, WebP, AVI (RIFF), TXT heuristics; NTFS / F2FS metadata; JPEG fragment reassembly | planned |
 | 5 | SQLite analyzer: header, B-tree pages, freelist, WAL, deleted-record *candidates* | planned |
 | 6 | Backup analysis: documented, owner-provided formats only, with fixtures | planned |
-| 7 | Commercial readiness: PyInstaller installer, code signing, retention/secure-delete controls, editions, independent validation | planned |
+| 7 | Commercial readiness: portable ZIP (done), signed installer, retention/secure-delete controls, editions, independent validation | planned |
+
+## 6e. Status – v0.6.0 (2026-12-26): audit defects fixed, scan sessions, public repository
+
+- All ten defects of the [audit](01-existing-system-audit.md#4-confirmed-defects) are fixed.
+- New: `services/session.py` and `services/source_identity.py` (schema 4), `validation/jpeg_strict.py`,
+  `recoverx/native` with `native/cpp`, `utils/process.py`; pause, resume and *Continue scan* on the SD Card page.
+- "Complete" needs a checksum (ADR-010). Reports contain all v0.4 result fields.
+- Licence, contribution rules and CI workflow (ADR-008).
+- 271 tests pass on the development PC, 12 are skipped (9 of them need the C++ module, which Windows refuses there).
+- **Not yet verified:** real cards and camera photos, the C++ module, the CI workflow.
 
 ## 6d. Status – v0.5.0 (2026-12-22): engine in the app, Android search and probes
 

@@ -1,0 +1,34 @@
+# Changelog
+
+Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) section 6.
+
+## 0.6.0 – not released yet
+
+### Fixed
+- Damaged photos, videos and PDFs were called complete (D-01).
+- A damaged exFAT or ext4 record could stop a scan or use memory far beyond the volume (D-02).
+- A changed image was scanned without a warning (D-03).
+- After a crash, scans stayed "running" and lost their statistics (D-04, D-05).
+- Long names lost their extension, and long paths broke exports and phone searches (D-06, D-07).
+- Large intact photos and ZIP files were called partial (D-08).
+- 10,000 results blocked the window for about 3 seconds (D-09).
+- Many video headers without an end slowed Deep Scan down (D-10).
+- Reports printed the position `0x-1` for results without one.
+
+### Added
+- Pause and resume; **Continue scan** for a Deep Scan after a cancel, crash or restart.
+- Strict JPEG check, and the reason whenever completeness cannot be known.
+- Reports: recovery status, confidence, completeness, method, original name and path, reason; ten more columns in
+  `findings.csv`; the table header repeats on every PDF page.
+- Settings: size limits for ZIP, MP4 and WAV.
+- Error codes with advice; check for free space before an export.
+- Optional C++ module for JPEG (not yet run, see [06-cpp-architecture.md](06-cpp-architecture.md)).
+- Portable package that runs without Python or an installation (`tools/build_portable.py`).
+- Repository files: licence (PolyForm Noncommercial 1.0.0), contribution, conduct and security documents, issue forms, CI workflow.
+- `tools/benchmark_baseline.py`, `tools/measure_damage_detection.py`, `tools/build_native.py`.
+
+### Changed
+- Database schema 4. It is updated automatically; **0.5.0 cannot open the database afterwards.**
+- Engine `recovery-0.5.0`: "complete" and "high confidence" need stronger evidence, so results can be rated lower than
+  before.
+- `requirements.txt` no longer installs test tools.

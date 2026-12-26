@@ -121,7 +121,7 @@ Android (`adb/`) sits beside this as logical discovery; it never feeds the raw e
 | **Metadata recovery** | Turns each deleted record into a candidate; checks every cluster against the allocation structure; reads, hashes, validates content; FAT repairs (cleared high word, skip clusters of current files) | Guess names (a name is kept only when proven); call reused space recovered |
 | **Unallocated recovery** | Carves only free space (+ optionally unmapped space, clearly labelled); measures zero / 0xFF / high-entropy / data; attaches a name only when a deleted record points at the same offset with a matching size | Read allocated clusters; reassemble fragments |
 | **File carving** | Finds headers, walks each format's structure to its real end, rejects bare signatures, skips files embedded in validated files | Trust a signature alone |
-| **File validation** | JPEG/PNG full decode, PNG CRCs, PDF xref, ZIP member CRCs, MP4 index + chunk offsets, WAV format + `wave` module, text decode | Prove a file is the original (only the hash of a known original can) |
+| **File validation** | JPEG/PNG full decode, strict JPEG check (libjpeg warnings), PNG CRCs, PDF xref, ZIP member CRCs, MP4 index + chunk offsets, WAV format + `wave` module, text decode | Prove a file is the original (only the hash of a known original can) |
 | **Export** | New folder, never overwrites, refuses the source's folder/drive, re-hashes against the scan-time hash, CSV manifest | Export candidates without content |
 
 ### 3.2 How each filesystem deletes – and what that leaves
@@ -160,10 +160,12 @@ exactly what those scans did.
 ### 3.4 Confidence and status rules (`engines/recovery/model.py: assess`)
 
 - **Recoverable** only when content was reconstructed **and validated**.
-- **High** additionally requires a *known layout* (FAT chain, exFAT NoFatChain, ext extents, one-cluster file) or a
-  format whose checksums cover every byte (PNG, ZIP); content in unallocated space.
-- **Medium**: validated, but the layout was *assumed* contiguous (most FAT deletions, all carving), plain text, or
-  the region had no allocation map (may be an existing file).
+- **Complete** only when checksums inside the file cover its content and match (PNG, ZIP, Office). JPEG, MP4, PDF, WAV and
+  text are "unknown", with the reason (since v0.6.0).
+- **High** additionally requires either matching checksums, or a check that found no damage together with a *known layout*
+  (exFAT NoFatChain, FAT chain, ext extents, one-cluster file); content in unallocated space.
+- **Medium**: validated, but the layout was *assumed* contiguous (most FAT deletions, all carving), the content could not
+  be checked, or the region had no allocation map (may be an existing file).
 - **Low**: partially valid, incomplete, corrupted, partly reused, not validatable.
 - **None**: no content – metadata only, reused (overwritten) or blank (wiped/TRIMmed).
 
@@ -177,6 +179,10 @@ exactly what those scans did.
 | DEVICE ANALYSIS | `RecoveryService.device_analysis` → `analyze_image`; `analyze_android` for phones | Layout, filesystems, allocation totals, encryption flags, capabilities with reasons |
 
 Quick Scan and Deep Scan share no traversal code: one reads records, the other reads free bytes.
+
+Both can be paused. A Deep Scan saves its position every 2 seconds and can be continued after a cancel or crash
+([09-recovery-engine.md](09-recovery-engine.md#session-states)). Before every scan the image is compared with its
+fingerprint from registration.
 
 ---
 
@@ -292,7 +298,8 @@ damaged CRCs, missing moov, bad chunk offsets, bare signatures, HEIC exclusion, 
 
 512 MiB FAT32 image (4 KiB clusters, 200 photos, 100 deleted, 64 MiB of random data in free space), Python 3.12 on
 the development PC: Quick Scan 0.12 s → 100 of 100 recoverable; Deep Scan 2.1 s over 505 MiB of free space
-(≈240 MiB/s) → 100 of 100 recoverable, nothing allocated reported.
+(≈240 MiB/s) → 100 of 100 recoverable, nothing allocated reported. These are v0.4.0 figures; current ones:
+[22-performance-benchmarks.md](22-performance-benchmarks.md).
 
 ### 7.5 Not yet verified
 
@@ -310,7 +317,7 @@ Results pages; Android Deleted photo search and Device analysis).
 
 Next, in order:
 
-1. Reports: the new result columns.
+1. ~~Reports: the new result columns~~ (done in v0.6.0).
 2. Verify on a real SD card imaged by the owner (FAT32 and exFAT deletions made by Windows and by a phone), and run
    Device analysis / Deleted photo search on the owner's phone.
 3. NTFS and F2FS metadata (F2FS only meaningful for unencrypted volumes), owner-provided backup parsing, fragment

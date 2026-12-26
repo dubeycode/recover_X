@@ -1,5 +1,5 @@
 # Review: carving engine + export service
-Reviewer: recover-x-48 (read-only; no source files edited). Date: 2026-12-07.
+Read-only code review, 2026-12-07. All points were handled the same day, see [COORDINATION.md](COORDINATION.md).
 Scope: `recoverx/engines/carving/*`, `recoverx/services/export_service.py` (read with `validation/pdf_validator.py`, `utils/paths.py`). 73 tests pass.
 
 ## Verified bug (reproduced)

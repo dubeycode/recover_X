@@ -1,5 +1,8 @@
 # RecoverX User Guide (v0.5.0)
 
+> **New in v0.6.0.** Damaged photos are noticed much more often, scans can be paused and continued, and reports show the
+> recovery status and original names. *Complete* now appears only when it can be proven.
+>
 > **New in v0.5.0.** SD Card Recovery reads the card's own filesystem (FAT, exFAT, ext4): **Quick Scan** finds
 > deleted files with their original names, **Deep Scan** searches **only the free space**, so files that still exist
 > are never reported as "recovered", and **Device analysis** says what the image allows. On the Android page, the
@@ -59,6 +62,10 @@ RecoverX never shows a "recovery percentage". It tells you what it found and how
 
 You need **Windows 10 or 11 (64-bit)**. Administrator rights are not needed.
 
+**Portable version (recommended):** right-click `RecoverX-<version>-portable.zip`, choose *Extract All*, and double-click
+`RecoverX.cmd` in the extracted folder. Python and all libraries are inside, so skip 2.1, 2.2 and section 3. If the
+window does not appear, run `Check RecoverX.cmd`. The steps below are for running from source.
+
 ### 2.1 Python 3.12
 
 If Python is not installed, open **PowerShell** and run:
@@ -70,13 +77,13 @@ winget install --id Python.Python.3.12 --scope user
 ### 2.2 RecoverX and its libraries
 
 ```powershell
-cd D:\recover_X
+git clone https://github.com/dubeycode/recover_X.git
+cd recover_X
 & "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-This installs **PySide6** (the window/interface), **Pillow** (checks images) and **pytest** (tests).
-It only needs to be done once. (On this computer it is already done.)
+This installs **PySide6** (the window/interface) and **Pillow** (checks images). It only needs to be done once.
 
 ### 2.3 Android Platform-Tools (only for phones)
 
@@ -194,7 +201,10 @@ You can add several images to one case. Choose one in the drop-down list.
    **Also search space without an allocation map** only for cards RecoverX cannot read (e.g. NTFS) – results there
    may be files that still exist and are labelled so.
 4. Watch the progress bar and the live list (recovery ID, name, method, allocation, status, confidence).
-   **Cancel** stops safely; results found so far are kept.
+   **Pause** stops reading until you click **Resume**. **Cancel** stops safely; results found so far are kept.
+5. **Continue scan** appears after a Deep Scan was cancelled, or was interrupted because RecoverX or the computer stopped.
+   It goes on where the scan ended and keeps the earlier results. It needs the unchanged image, the same settings and
+   the same RecoverX version.
 
 Use both: Quick Scan gives names, Deep Scan finds what Quick Scan cannot (e.g. on ext4, or when the entry was wiped).
 
@@ -206,6 +216,8 @@ Click **View results →** (or open **Recovery Results**).
   by recovery status.
 - Click a row to see all details: recovery ID, original name/path or generated name, storage source, byte offset,
   method, allocation, layout, validation, status, confidence, complete/partial, failure reason, times and SHA-256.
+- **Complete: unknown** is normal for photos, videos and PDFs. These formats contain no checksum, so nobody can prove that
+  every byte is right. Look at important files yourself. PNG, ZIP and Office files can be proven complete.
 - **Show preview** shows a small picture (JPEG/PNG only). Previews appear only when you click, to protect privacy.
 
 ### Step 6 – Export
@@ -361,7 +373,7 @@ Closed cases can still be reported.
 
 | Type | How the end is found | How it is checked |
 |---|---|---|
-| JPEG | Follows the JPEG marker structure to End-of-Image (does not stop at embedded thumbnails) | Full decode with Pillow |
+| JPEG | Follows the JPEG marker structure to End-of-Image (does not stop at embedded thumbnails) | Full decode, plus a strict check that notices most damage. Data of another photo inside can go unnoticed. |
 | PNG | Follows every chunk to IEND, verifying each chunk's CRC-32 | CRC of every chunk + full decode |
 | PDF | `%%EOF`, including incremental updates and "Fast Web View" (linearized) files | `startxref` must point at a real cross-reference section. Page contents are **not** checked. |
 | ZIP, DOCX/XLSX/PPTX, ODT, EPUB (engine v0.4.0) | Walks every member header and the central directory to the end record | Every member is decompressed and its CRC-32 compared |
@@ -463,8 +475,11 @@ Each run creates a **new** folder. Nothing is overwritten.
 | Scan chunk size | 8 MiB | Data read per step; larger is slightly faster and uses more memory |
 | Max JPEG / PNG candidate size | 64 MiB | A file without an end stops at this size |
 | Max PDF candidate size | 256 MiB | Same for PDFs |
+| Max ZIP / Office candidate size | 512 MiB | Same for ZIP and Office files |
+| Max MP4 / MOV candidate size | 2048 MiB | Same for videos. A video without an index stops at 64 MiB |
+| Max WAV candidate size | 1024 MiB | Same for WAV files |
 | PDF incremental-update look-ahead | 4 MiB | How far after `%%EOF` to look for appended updates |
-| Max bytes decoded for validation/preview | 64 MiB | Bigger images are marked *Not validated* |
+| Max bytes decoded for validation/preview | 64 MiB | Bigger images are checked at reduced size where possible, otherwise marked *Not validated* |
 | Allow exporting to the same drive | off | Turn on only if you have one drive. Export into the image's folder stays blocked. |
 
 Click **Save settings**. Changes apply to new operations and are recorded in the history log.
@@ -488,11 +503,13 @@ Click **Save settings**. Changes apply to new operations and are recorded in the
 | "Case not authorized" | The case is closed or has no recorded authorization. Create a new case. |
 | "Destination is on the same drive" | Choose a folder on another drive, or allow it in **Settings** |
 | "Destination is inside the source image's folder" | Choose a different folder |
-| "Image size differs from the registered source" | The image file changed. Add it again as a new source. |
+| "The image size (or content) differs from the registered source" | The image file changed. Add it again as a new source. |
 | "Direct device access is not supported" | Make an image of the card first (section 5, step 1) |
 | Feasibility says *Not technically accessible* | The file is a container (E01, VHDX…). Convert to raw `.img`. |
 | Many *Incomplete* / *Corrupted* results | Normal on heavily used, fragmented or partly overwritten cards |
-| Scan is slow | Large images take time. Cancel is safe and keeps results. Speed is not yet measured on real multi-GB images. |
+| Scan is slow | Large images take time. Cancel is safe and keeps results. Use **Pause** or continue later. Speed is not yet measured on real multi-GB images. |
+| "The path of the destination folder is … characters too long" | Windows limits path lengths. Choose a short folder such as `E:\R` |
+| A scan is shown as interrupted | RecoverX stopped during it. Use **Continue scan** for a Deep Scan |
 | Something failed unexpectedly | Look in `%LOCALAPPDATA%\RecoverX\logs\recoverx.log.jsonl` |
 
 ---
@@ -502,9 +519,8 @@ Click **Save settings**. Changes apply to new operations and are recorded in the
 ### Run tests
 
 ```powershell
-cd D:\recover_X
-.\.venv\Scripts\python.exe -m pytest              # all tests (166)
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt   # optional: pyfatfs for the independent cross-check
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt   # once: test tools
+.\.venv\Scripts\python.exe -m pytest              # all tests
 .\.venv\Scripts\python.exe -m tools.poc_deleted_recovery D:\PoC_output   # proof of concept with files you can open
 .\.venv\Scripts\python.exe -m pytest -v tests\test_carver.py
 ```
@@ -528,15 +544,18 @@ recoverx/
   database/             SQLite schema and access
   services/             case, scan, export, android, report logic (used by the UI)
   security/             authorization checks
+  native/               loader for the optional C++ module
   reporting/            report model, HTML, PDF, CSV
   ui/                   windows and screens
 tests/                  automated tests (incl. test_poc_deleted_recovery.py, the proof of concept)
 tools/                  developer tools: synthetic disk images, proof-of-concept runner
+native/cpp/             source of the optional C++ module
 docs/                   ARCHITECTURE.md (design, roadmap, status), RECOVERY_ENGINE.md (recovery engine, audit,
                         proof), USER_GUIDE.md (this file)
 ```
 
-Design decisions, roadmap and known limitations: [ARCHITECTURE.md](ARCHITECTURE.md).
+Design decisions, roadmap and known limitations: [ARCHITECTURE.md](ARCHITECTURE.md). To take part:
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Verified vs. not yet verified
 

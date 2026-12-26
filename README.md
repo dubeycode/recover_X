@@ -1,5 +1,8 @@
 # RecoverX
 
+[![CI](https://github.com/dubeycode/recover_X/actions/workflows/ci.yml/badge.svg)](https://github.com/dubeycode/recover_X/actions/workflows/ci.yml)
+[![Licence: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+
 Windows desktop application for **authorized** Android shared-storage export and removable-media
 (SD card / USB image) recovery. Every result is validated and labelled; nothing is promised that the
 storage cannot support.
@@ -9,6 +12,22 @@ storage cannot support.
 **Full user guide (install, every screen, workflows, output locations, troubleshooting):
 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)** · **Recovery engine, audit and proof of concept:
 [docs/RECOVERY_ENGINE.md](docs/RECOVERY_ENGINE.md)**
+
+**RecoverX 2.0 (in development):** [progress](docs/PROGRESS.md) · [audit](docs/01-existing-system-audit.md) ·
+[decisions](docs/DECISIONS.md) · [known limitations](docs/26-known-limitations.md)
+
+## v0.6.0 – honest results and resumable scans
+
+- **Damaged files are noticed far more often.** Photos pass a strict JPEG check. "Complete" is stated only when
+  checksums inside the file prove it (PNG, ZIP, Office); for other formats the app says that it cannot know.
+- **Pause and continue.** A Deep Scan can be paused, and continued later after a cancel, a crash or a restart.
+- **A changed image is refused** instead of being scanned as if it were the registered one.
+- **Damaged filesystem records** are skipped one by one; they no longer stop a scan or fill the memory.
+- **Reports** show recovery status, confidence, original names and the reason for every limitation.
+- Long names and folders no longer break exports, and 10,000 results open in about 0.4 s instead of 3 s.
+
+All ten defects of the [audit](docs/01-existing-system-audit.md#4-confirmed-defects) are fixed. Details:
+[changelog](docs/CHANGELOG.md).
 
 ## v0.5.0 – core recovery engine in the app
 
@@ -49,14 +68,21 @@ storage cannot support.
 | PySide6 UI: Dashboard, How Was Data Lost? (12 situations, honest outlook + right screen), Cases, Android, SD Card, Results, History, Reports, Settings, About | ✅ smoke-tested |
 | Case reports: HTML + PDF + CSV (findings, exports, audit), facts vs. assumptions, hashed and audited | ✅ tested (v0.2.0) |
 
-Not yet: NTFS/F2FS metadata, report columns for the new fields, SQLite analysis, backup analysis,
-GIF/WebP/BMP/AVI carving, fragment reassembly, installer. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Not yet: NTFS/F2FS metadata, SQLite analysis, backup analysis,
+GIF/WebP/BMP/AVI carving, fragment reassembly, signed installer. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Portable version: nothing to install
+
+`RecoverX-<version>-portable.zip` runs on 64-bit Windows 10 and 11 without Python, a compiler or administrator rights:
+extract it and double-click `RecoverX.cmd`. Build it with `python -m tools.build_portable`
+([details](docs/23-build-and-packaging.md)). The steps below are only for developers.
 
 ## Setup (Windows PowerShell)
 
 ```powershell
-cd D:\recover_X
 winget install --id Python.Python.3.12 --scope user     # only if Python 3.12 is not installed
+git clone https://github.com/dubeycode/recover_X.git
+cd recover_X
 & "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
@@ -74,7 +100,8 @@ ADB: install Android SDK Platform-Tools (`winget install --id Google.PlatformToo
 ## Test
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest            # all tests (synthetic data only; 166)
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt    # once: test and build tools
+.\.venv\Scripts\python.exe -m pytest            # all tests (synthetic data only)
 .\.venv\Scripts\python.exe -m pytest tests\test_carver.py -v
 ```
 
@@ -95,3 +122,24 @@ older than ~30 days) cannot be recovered over USB on modern Android by any tool 
 
 Data (SQLite DB, JSON-lines logs, settings) lives in `%LOCALAPPDATA%\RecoverX`
 (override with `RECOVERX_DATA_DIR`).
+
+## Contributing, security and licence
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) – set-up, rules and pull requests. **Never attach real customer data.**
+- [SECURITY.md](SECURITY.md) – report vulnerabilities privately.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+### Licence
+
+The source code is public under the [PolyForm Noncommercial License 1.0.0](LICENSE). This is a *source-available* licence,
+not an open-source licence, because it does not allow commercial use.
+
+| Allowed for free | Needs a separate commercial licence |
+|---|---|
+| Private use, study, hobby projects | Repair shops and data-recovery services |
+| Schools, charities, public research, government | Use inside a company for its business |
+| Changing the code and sharing it under the same terms, not commercially | Selling RecoverX or a product built from it |
+
+This table is only a summary; the licence text decides. For a commercial licence, contact
+[@dubeycode](https://github.com/dubeycode). Copies must include the licence and the line in [NOTICE](NOTICE). There is no
+warranty. Third-party software: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
