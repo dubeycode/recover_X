@@ -23,6 +23,7 @@ from pathlib import Path
 
 from recoverx.adb.deep_scan import DeepScanResult
 from recoverx.adb.deleted_items import DeletedExportResult
+from recoverx.adb.personal_data_export import PersonalDataResult
 from recoverx.adb.shared_storage_export import PullResult
 from recoverx.adb.thumbnail_cache import PreviewResult
 from recoverx.core.config import AppConfig
@@ -237,6 +238,29 @@ class ExportService:
             w.writerows(rows)
         return path
 
+    def record_personal_data(self, case_id: int, serial: str, result: PersonalDataResult) -> Path:
+        """Record backed-up contacts/messages/call log and write ``manifest.csv`` (one line per file)."""
+        with self.repo.transaction() as conn:
+            for f in result.files:
+                conn.execute(
+                    """INSERT INTO exports(case_id, finding_id, export_kind, source_reference, destination_path,
+                       file_size, exported_hash, exported_at) VALUES (?,?,?,?,?,?,?,?)""",
+                    (case_id, None, "adb_content", f"adb:{serial}:{f.kind.value}", str(f.local_path), f.size,
+                     f.sha256, utc_now()))
+            self.repo.add_audit(conn, case_id, "adb_personal_data_exported", self.config.operator_name,
+                                {"serial": serial, "destination": str(result.destination),
+                                 "files": len(result.files),
+                                 "counts": {f.kind.value: f.count for f in result.files},
+                                 "errors": result.errors[:20]})
+        rows = [[f.kind.label, str(f.local_path.relative_to(result.destination)), f.count, f.size, f.sha256]
+                for f in result.files]
+        path, fh = open_new_file(result.destination, "manifest.csv")
+        with fh, open(fh.fileno(), "w", newline="", encoding="utf-8", closefd=False) as text:
+            w = csv.writer(text)
+            w.writerow(["data", "file", "items", "size", "sha256"])
+            w.writerows([[_csv_safe(v) for v in r] for r in rows])
+        return path
+
     def phone_copies(self, case_id: int) -> list[dict]:
         """Completed phone copies of a case, newest first: kind ('folders' | 'deleted' | 'previews'), time, files
         (previews: number of preview images), destination."""
@@ -244,14 +268,15 @@ class ExportService:
         for r in self.repo.query(
                 """SELECT action, timestamp, details_json FROM audit_logs WHERE case_id=? AND action IN
                    ('adb_export_completed', 'adb_deleted_items_exported', 'adb_cache_previews_extracted',
-                    'adb_deleted_photo_search_completed')
+                    'adb_deleted_photo_search_completed', 'adb_personal_data_exported')
                    ORDER BY id DESC""", (case_id,)):
             try:
                 d = json.loads(r["details_json"] or "{}")
             except ValueError:
                 d = {}
             kind = {"adb_deleted_items_exported": "deleted", "adb_cache_previews_extracted": "previews",
-                    "adb_deleted_photo_search_completed": "photo_search"}.get(
+                    "adb_deleted_photo_search_completed": "photo_search",
+                    "adb_personal_data_exported": "personal_data"}.get(
                 r["action"], "folders")
             out.append({"kind": kind,
                         "timestamp": r["timestamp"], "files": int(d.get("files") or 0),

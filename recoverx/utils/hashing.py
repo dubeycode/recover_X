@@ -41,6 +41,11 @@ def sha256_source(
     return digest.hexdigest()
 
 
+def sha256_bytes(data: bytes) -> str:
+    """SHA-256 of an in-memory buffer (small backups written whole, not streamed)."""
+    return hashlib.sha256(data).hexdigest()
+
+
 def sha256_file(path: Path, *, chunk_size: int = DEFAULT_CHUNK, cancel: CancelToken = NEVER) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:

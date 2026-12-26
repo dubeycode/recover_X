@@ -159,6 +159,26 @@ MIGRATIONS: list[str] = [
     CREATE INDEX idx_scans_case ON scans(case_id);
     CREATE INDEX idx_exports_case ON exports(case_id);
     """,
+    # --- version 5: contacts / messages / call-log backups --------------------
+    # Read over Android's content providers rather than pulled as files, so a new export_kind is added.
+    # SQLite cannot alter a CHECK constraint in place, so the exports table is rebuilt (no row references it).
+    """
+    CREATE TABLE exports_new (
+        id                INTEGER PRIMARY KEY,
+        case_id           INTEGER NOT NULL REFERENCES cases(id),
+        finding_id        INTEGER REFERENCES findings(id),
+        export_kind       TEXT NOT NULL CHECK (export_kind IN ('carved', 'adb_pull', 'adb_content')),
+        source_reference  TEXT NOT NULL,
+        destination_path  TEXT NOT NULL,
+        file_size         INTEGER NOT NULL,
+        exported_hash     TEXT NOT NULL,
+        exported_at       TEXT NOT NULL
+    );
+    INSERT INTO exports_new SELECT * FROM exports;
+    DROP TABLE exports;
+    ALTER TABLE exports_new RENAME TO exports;
+    CREATE INDEX idx_exports_case ON exports(case_id);
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

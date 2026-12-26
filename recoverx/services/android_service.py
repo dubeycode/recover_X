@@ -13,6 +13,7 @@ from recoverx.adb.capabilities import CapabilityProber, ProbeResult, report_from
 from recoverx.adb.deep_scan import DeepScanner, DeepScanResult
 from recoverx.adb.deleted_items import DeletedExportResult, DeletedItem, DeletedItemFinder
 from recoverx.adb.device_manager import AndroidDevice, DeviceInfo, DeviceManager
+from recoverx.adb.personal_data_export import DataKind, PersonalDataExporter, PersonalDataResult
 from recoverx.adb.shared_storage_export import PullResult, SharedStorageExporter
 from recoverx.adb.thumbnail_cache import CacheFile, PreviewResult, ThumbnailCacheScanner
 from recoverx.core.config import AppConfig
@@ -145,6 +146,34 @@ class AndroidService:
                             {"serial": serial, "reason": str(exc)})
             raise
         self.exports.record_adb_deleted_export(case_id, serial, result)
+        return result
+
+    def backup_personal_data(
+        self,
+        case_id: int,
+        serial: str,
+        kinds: list[DataKind],
+        dest_parent: Path,
+        case_number: str,
+        *,
+        progress: Callable[[str], None] | None = None,
+        cancel: CancelToken = NEVER,
+    ) -> PersonalDataResult:
+        """Read-only backup of contacts, text messages and/or the call log through Android's content providers."""
+        require_authorized_case(self.repo, case_id)
+        DeviceManager(self.client).ensure_authorized(serial)
+        self.repo.audit(case_id, "adb_personal_data_started", self.config.operator_name,
+                        {"serial": serial, "kinds": [k.value for k in kinds], "destination": str(dest_parent)})
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        try:
+            result = PersonalDataExporter(self.client).backup(
+                serial, kinds, dest_parent, f"RecoverX_{case_number}_personal_{stamp}",
+                progress=progress, cancel=cancel, timeout=max(self.config.adb_timeout_seconds, 180))
+        except Exception as exc:
+            self.repo.audit(case_id, "adb_personal_data_aborted", self.config.operator_name,
+                            {"serial": serial, "reason": str(exc)})
+            raise
+        self.exports.record_personal_data(case_id, serial, result)
         return result
 
     def device_analysis(self, case_id: int, serial: str) -> tuple[ProbeResult, AnalysisReport]:
