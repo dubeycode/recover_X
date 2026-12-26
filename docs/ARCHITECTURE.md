@@ -99,8 +99,9 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
   `recoverx/native` with `native/cpp`, `utils/process.py`; pause, resume and *Continue scan* on the SD Card page.
 - "Complete" needs a checksum (ADR-010). Reports contain all v0.4 result fields.
 - Licence, contribution rules and CI workflow (ADR-008).
-- 271 tests pass on the development PC, 12 are skipped (9 of them need the C++ module, which Windows refuses there).
-- **Not yet verified:** real cards and camera photos, the C++ module, the CI workflow.
+- 316 tests pass on the development PC, 12 are skipped (9 of them need the C++ module, which Windows refuses there).
+- The C++ module and the CI workflow pass on GitHub.
+- **Not yet verified:** real cards and camera photos.
 
 ## 6d. Status – v0.5.0 (2026-12-22): engine in the app, Android search and probes
 

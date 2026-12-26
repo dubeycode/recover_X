@@ -27,7 +27,7 @@ an SSD would benefit. The best chance is parallel work (ADR-002).
 ## Damage detection
 
 `tools/measure_damage_detection.py`: 60 generated photos per JPEG kind, each damaged in several ways. Check: Qt's
-libjpeg-turbo warnings.
+libjpeg-turbo warnings and the search for empty areas.
 
 | JPEG kind | Part zeroed | Random bytes | Data of another photo | Undamaged photos flagged |
 |---|---|---|---|---|
@@ -35,13 +35,20 @@ libjpeg-turbo warnings.
 | With restart markers | 240 of 240 | 240 of 240 | 240 of 240 | 0 of 60 |
 | Progressive | 239 of 240 | 240 of 240 | 240 of 240 | 0 of 60 |
 
+The C++ module, measured in GitHub Actions, noticed 215 of 240 baseline photos with data of another photo and 240 of 240
+zeroed progressive photos; the other figures are the same.
+
+The first CI run showed that this table alone was too optimistic about zeros: in very detailed photos, zeros can fill as
+many blocks as the data they replaced. In a separate check with 30 such photos, zeros in three places each, 35 of 90
+cases passed Qt's check. The search for empty areas closes this gap for baseline photos with standard tables.
+
 So a check without findings is not proof. RecoverX says "no damage found" and never "complete" for a JPEG. These are
 generated photos, not a success rate for real cards.
 
 ## Not measured
 
 Real cards and drives, real camera photos, images over 1 GiB, CPU and disk use, UI response during a scan, Android
-transfer speed, the C++ module. No speed-up from native code is claimed.
+transfer speed, the speed of the C++ module. No speed-up from native code is claimed.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.benchmark_baseline --json baseline.json   # about 30 s

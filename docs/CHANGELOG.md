@@ -13,6 +13,7 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
 - Large intact photos and ZIP files were called partial (D-08).
 - 10,000 results blocked the window for about 3 seconds (D-09).
 - Many video headers without an end slowed Deep Scan down (D-10).
+- Photos with an empty area in very detailed picture data could pass the strict JPEG check.
 - Reports printed the position `0x-1` for results without one.
 
 ### Added
@@ -22,7 +23,7 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
   `findings.csv`; the table header repeats on every PDF page.
 - Settings: size limits for ZIP, MP4 and WAV.
 - Error codes with advice; check for free space before an export.
-- Optional C++ module for JPEG (not yet run, see [06-cpp-architecture.md](06-cpp-architecture.md)).
+- Optional C++ module for JPEG (tested in GitHub Actions, see [06-cpp-architecture.md](06-cpp-architecture.md)).
 - Portable package that runs without Python or an installation (`tools/build_portable.py`).
 - Repository files: licence (PolyForm Noncommercial 1.0.0), contribution, conduct and security documents, issue forms, CI workflow.
 - `tools/benchmark_baseline.py`, `tools/measure_damage_detection.py`, `tools/build_native.py`.
@@ -31,4 +32,4 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
 - Database schema 4. It is updated automatically; **0.5.0 cannot open the database afterwards.**
 - Engine `recovery-0.5.0`: "complete" and "high confidence" need stronger evidence, so results can be rated lower than
   before.
-- `requirements.txt` no longer installs test tools.
+- `requirements.txt` no longer installs test tools and needs Pillow 13.

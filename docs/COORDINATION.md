@@ -18,3 +18,4 @@ When several people work at the same time, each area of the code has one owner p
 - 2026-12-26 RecoverX 2.0, Phase 0: audit, decisions and numbered docs; 15 tests for known defects, tools/benchmark_baseline.py. No product code changed. State: docs/PROGRESS.md.
 - 2026-12-26 v0.6.0, Phase 1: D-01 to D-10 fixed, scan sessions, strict JPEG check, optional C++ module, report fields, licence (PolyForm Noncommercial 1.0.0), repository files and CI workflow. 271 pass, 12 skipped.
 - 2026-12-26 portable ZIP (tools/build_portable.py, packaging/licenses/, CI step): starts without installed Python; the full test suite also passes on the packaged runtime. Not tried on a second PC.
+- 2026-12-26 first CI run fixed: empty areas in JPEG data are noticed (validation/jpeg_strict.py), short test data folder; Pillow 13, pytest 9; setuptools stays below 70 (pyfatfs). 316 pass, 12 skipped; with the C++ module on GitHub 325 pass, 3 skipped.
