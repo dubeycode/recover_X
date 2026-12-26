@@ -28,7 +28,7 @@ class SettingsPage(Page):
         form = QFormLayout()
         self.operator = QLineEdit()
         self.adb = QLineEdit()
-        self.adb.setPlaceholderText("Auto-detect (PATH, tools\\adb.exe, Android SDK)")
+        self.adb.setPlaceholderText("Empty: found automatically, or set up on the Android Devices page")
         browse = QPushButton("Browse…")
         browse.clicked.connect(self._browse_adb)
         adb_row = QHBoxLayout()

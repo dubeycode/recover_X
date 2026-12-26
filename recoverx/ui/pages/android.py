@@ -11,10 +11,11 @@ from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap, QPolygon
 from PySide6.QtWidgets import (
-    QButtonGroup, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QListView, QListWidget, QListWidgetItem, QMessageBox,
+    QButtonGroup, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QListView, QListWidget, QListWidgetItem, QMessageBox,
     QPlainTextEdit, QProgressBar, QSizePolicy, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
+from recoverx.adb import platform_tools
 from recoverx.adb.deleted_items import DeletedItem, DeletedSource
 from recoverx.adb.device_manager import AndroidDevice, DeviceInfo, DeviceState
 from recoverx.analysis.feasibility import assess_android_adb
@@ -54,6 +55,45 @@ EMPTY_SEGMENT = {
 }
 ANDROID_NOTICE = ("<b>USB reads files the phone still holds.</b> Permanently deleted files in internal storage are "
                   "encrypted – <i>Device analysis</i> shows the phone's own answer. ⓘ")
+
+SETUP_TEXT = (
+    "To talk to a phone, RecoverX needs <b>adb</b>, a free program from Google. It is not on this computer yet.<br><br>"
+    f"RecoverX can download it now from Google (dl.google.com, {platform_tools.SIZE / 1e6:.0f} MB, only once). Nothing "
+    "else is installed, administrator rights are not needed, and no data from this computer or a phone is sent.<br><br>"
+    f"By downloading you accept <a href='{platform_tools.TERMS_URL}'>Google's Android SDK terms</a>.")
+HELP_HTML = """
+<h3>1. Normal phone: allow USB debugging once</h3>
+<ol>
+<li>On the phone: Settings → About phone → tap <b>Build number</b> 7 times.</li>
+<li>Settings → Developer options → switch on <b>USB debugging</b>. (Some phones: Settings → System.)</li>
+<li>Connect a USB <i>data</i> cable and unlock the phone.</li>
+<li>Tick <b>Always allow from this computer</b> and tap <b>Allow</b>. The phone then remembers this
+computer (newer versions forget it after some days without use).</li>
+<li>Click <b>Refresh devices</b>. Switch USB debugging off when you are finished.</li>
+</ol>
+<p>Phone not listed? Try another cable or USB port. Some brands need
+<a href='https://developer.android.com/studio/run/oem-usb'>their USB driver</a>.</p>
+<h3>2. You do not want USB debugging</h3>
+<p>Files that are <b>still on the phone</b> can be copied without RecoverX: connect and unlock the phone, choose
+<b>File transfer</b> in its USB notification, open the phone in Windows File Explorer and copy the folders <b>DCIM</b>,
+<b>Pictures</b> and <b>Download</b>. For deleted photos, look on the phone in Gallery → Recently deleted and in the
+Google Photos trash. The searches on this page need USB debugging.</p>
+<h3>3. Broken or black screen</h3>
+<p><b>First, without the phone:</b> sign in at <a href='https://photos.google.com'>photos.google.com</a> with the
+owner's account; the photos may be backed up. An SD card can be taken out and read separately.</p>
+<p><b>Do not restart a phone that still runs.</b> After a restart its data stays encrypted until the PIN is entered.</p>
+<ul>
+<li><b>This computer was allowed before:</b> connect the phone and click Refresh devices. The screen is not needed, but
+after a restart the phone must be unlocked once.</li>
+<li><b>Picture works, touch does not:</b> connect a USB mouse with an OTG adapter, unlock the phone, then use section 1
+or 2.</li>
+<li><b>Touch works, no picture:</b> some phones show their screen on a monitor through USB-C to HDMI. Many cheaper
+phones cannot.</li>
+<li><b>Neither works and this computer was never allowed:</b> no program can switch USB debugging on from outside.
+Have the screen replaced; that normally does not touch the data. Tell the shop <b>not to reset</b> the phone.</li>
+</ul>
+<p>RecoverX never bypasses a screen lock. The owner's PIN is always needed.</p>
+"""
 
 
 class ActivityLog(QPlainTextEdit):
@@ -137,6 +177,10 @@ class AndroidPage(Page):
         left = Card("Connected devices")
         self.adb_lbl = muted("")
         left.layout_.addWidget(self.adb_lbl)
+        self.setup_btn = QPushButton("Set up phone connection")
+        self.setup_btn.setObjectName("Primary")
+        self.setup_btn.clicked.connect(self.setup_adb)
+        left.layout_.addWidget(self.setup_btn)
         self.table = make_table(["Serial", "State", "Model (from adb)"])
         self.table.itemSelectionChanged.connect(self._selection_changed)
         left.layout_.addWidget(self.table)
@@ -152,6 +196,9 @@ class AndroidPage(Page):
         self.info_lbl = QLabel("Select an authorized device and read its info (requires an active case).")
         self.info_lbl.setWordWrap(True)
         left.layout_.addWidget(self.info_lbl)
+        self.help_btn = QPushButton("No USB debugging? Broken screen?")
+        self.help_btn.clicked.connect(self.show_help)
+        left.layout_.addWidget(self.help_btn)
         left.setMinimumWidth(300)
         left.setMaximumWidth(400)
         row.addWidget(left, 1)
@@ -339,6 +386,7 @@ class AndroidPage(Page):
         dev = self._selected()
         ok = dev is not None and dev.state is DeviceState.AUTHORIZED
         self.refresh_btn.setEnabled(not busy)
+        self.setup_btn.setEnabled(not busy)
         self.info_btn.setEnabled(ok and not busy)
         self.load_btn.setEnabled(ok and not busy)
         self.export_btn.setEnabled(ok and not busy and self.folders.count() > 0)
@@ -505,17 +553,70 @@ class AndroidPage(Page):
     # ------------------------------------------------------------------ actions
     def refresh(self) -> None:
         loc = self.ctx.android.adb_location()
-        self.adb_lbl.setText("ADB: found ✓" if loc else "ADB not found - install Android SDK Platform-Tools or set the path in Settings.")
+        self.adb_lbl.setText("ADB: found ✓" if loc else "One step is missing on this computer before a phone can be connected.")
         self.adb_lbl.setToolTip(str(loc) if loc else "")
+        self.setup_btn.setVisible(loc is None)
+
+    def show_help(self) -> None:
+        """How to connect a phone, and what is left without USB debugging or with a broken screen."""
+        dlg = QDialog(self)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dlg.setWindowTitle("Connecting a phone")
+        dlg.resize(680, 600)
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(RichText(HELP_HTML), 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dlg.reject)
+        lay.addWidget(buttons)
+        dlg.open()
+
+    def _ask_setup(self) -> str | None:
+        """"download", "file" or None."""
+        box = QMessageBox(self)
+        box.setWindowTitle("Set up phone connection")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(SETUP_TEXT)
+        download = box.addButton("Accept and download", QMessageBox.ButtonRole.AcceptRole)
+        file = box.addButton("Use a downloaded ZIP…", QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(download)
+        box.exec()
+        return {download: "download", file: "file"}.get(box.clickedButton())
+
+    def setup_adb(self) -> None:
+        if not platform_tools.supported():
+            self._error("Install adb with your system's package manager, or set its location in Settings.")
+            return
+        choice, zip_path = self._ask_setup(), None
+        if choice is None:
+            return
+        if choice == "file":
+            name, _ = QFileDialog.getOpenFileName(self, "Platform-Tools ZIP from Google", "", "ZIP files (*.zip)")
+            if not name:
+                return
+            zip_path = Path(name)
+
+        def done(_adb: Path) -> None:
+            self.log.appendPlainText("Phone connection is ready. Connect the phone and click Refresh devices.")
+            self.refresh()
+
+        self._busy(start_task(lambda p, c: self.ctx.android.setup_adb(zip_path, progress=p, cancel=c), on_result=done,
+                              on_progress=self.log.appendPlainText, on_error=self._error,
+                              on_cancelled=lambda: self.log.appendPlainText("Set-up cancelled."),
+                              on_done=lambda: self._busy(None)))
 
     def refresh_devices(self) -> None:
+        if not self.ctx.android.adb_ready():
+            self.setup_adb()
+            return
+
         def done(devs: list[AndroidDevice]) -> None:
             self.devices = devs
             fill_table(self.table, [[item(d.serial), item(d.state.label, status=d.state.value), item(d.model_hint or "-")]
                                     for d in devs])
             self.log.appendPlainText(f"{len(devs)} device(s) detected.")
             if not devs:
-                self.log.appendPlainText("No device: enable USB debugging, connect the cable and accept the prompt on the phone.")
+                self.log.appendPlainText("No phone found. Click “No USB debugging? Broken screen?” for help.")
             elif len(devs) == 1:
                 self.table.selectRow(0)
 

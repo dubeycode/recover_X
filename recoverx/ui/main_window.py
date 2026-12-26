@@ -125,6 +125,8 @@ class MainWindow(QMainWindow):
             self._show(row)
         else:
             self.nav.setCurrentRow(row)
+        if key == "android" and arg == "help":
+            self.pages["android"].show_help()  # type: ignore[attr-defined]
 
     def _case_changed(self, case) -> None:
         if case is None:
