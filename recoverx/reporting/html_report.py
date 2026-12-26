@@ -10,6 +10,7 @@ from __future__ import annotations
 from html import escape
 
 from recoverx.analysis.feasibility import FeasibilityLabel
+from recoverx.engines.recovery.model import AllocationStatus, RecoveryMethod, RecoveryStatus
 from recoverx.reporting.model import MAX_LISTED_FINDINGS, CaseReport
 from recoverx.validation.status import ValidationStatus
 
@@ -35,17 +36,51 @@ def _kv_table(rows: list[tuple[str, object]]) -> str:
     return "<table>" + "".join(f"<tr><th width='28%'>{_e(k)}</th><td>{_e(v)}</td></tr>" for k, v in rows) + "</table>"
 
 
-def _table(headers: list[str], rows: list[list[object]], mono_cols: tuple[int, ...] = ()) -> str:
-    head = "".join(f"<th>{_e(h)}</th>" for h in headers)
+def _table(headers: list[str], rows: list[list[object]], mono_cols: tuple[int, ...] = (),
+           widths: tuple[int, ...] = ()) -> str:
+    """``widths`` in percent. The header row is repeated on every page of the PDF."""
+    head = "".join(f"<th width='{widths[i]}%'>{_e(h)}</th>" if widths else f"<th>{_e(h)}</th>"
+                   for i, h in enumerate(headers))
     body = "".join(
         "<tr>" + "".join(f"<td class='mono'>{_e(v)}</td>" if i in mono_cols else f"<td>{_e(v)}</td>"
                          for i, v in enumerate(row)) + "</tr>"
         for row in rows)
-    return f"<table><tr>{head}</tr>{body}</table>"
+    return f"<table width='100%'><thead><tr>{head}</tr></thead>{body}</table>"
 
 
 def _ul(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{_e(i)}</li>" for i in items) + "</ul>"
+
+
+_COMPLETE = {"complete": "yes", "partial": "no", "unknown": "not known", "none": "no content"}
+
+
+def _label(enum: type, value: str | None) -> str:
+    """Readable text of a stored value; results of old scans have none."""
+    return enum(value).label if value in enum._value2member_map_ else (value or "-")
+
+
+def _name(f: dict) -> str:
+    original = f["original_path"] or f["original_name"]
+    return f"{original} ({f['recovery_id'] or f['filename']})" if original else f["filename"]
+
+
+def _status(f: dict) -> str:
+    """Status, confidence and completeness; scans before version 0.4 recorded none of them."""
+    if not f["recovery_status"]:
+        return "-"
+    return (f"{_label(RecoveryStatus, f['recovery_status'])}; confidence {f['confidence'] or '-'}; "
+            f"complete: {_COMPLETE.get(f['completeness'], '-')}")
+
+
+def _position(f: dict) -> str:
+    return "none" if f["source_offset"] < 0 else f"0x{f['source_offset']:X}"
+
+
+def _detail(f: dict) -> str:
+    """The reason a result is limited, and the checks that ran, without repeating the same text."""
+    reason, checks = f["failure_reason"] or "", f["validation_detail"] or ""
+    return checks if not reason or reason in checks else reason if checks in reason else f"{reason}. {checks}"
 
 
 def _ts(v: str | None) -> str:
@@ -135,10 +170,13 @@ def render_html(r: CaseReport) -> str:
                          f"findings.csv contains all of them.</p>")
         ids = {f["id"]: f["filename"] for f in r.findings}
         parts.append(_table(
-            ["Candidate", "Type", "Offset", "Size (bytes)", "Status", "Duplicate of", "SHA-256", "Validation detail"],
-            [[f["filename"], f["file_type"].upper(), f"0x{f['source_offset']:X}", f"{f['file_size']:,}",
-              ValidationStatus(f["validation_status"]).label, ids.get(f["duplicate_of"], "") if f["duplicate_of"] else "",
-              f["content_hash"], f["validation_detail"]] for f in r.listed_findings], mono_cols=(6,)))
+            ["File", "Recovery status", "Found by", "Offset", "Size (bytes)", "Check", "SHA-256", "Reason and checks"],
+            [[_name(f), _status(f), f"{_label(RecoveryMethod, f['recovery_method'])}; "
+              f"space: {_label(AllocationStatus, f['allocation_status']).lower()}",
+              _position(f), f"{f['file_size']:,}", ValidationStatus(f["validation_status"]).label
+              + (f"; duplicate of {ids.get(f['duplicate_of'], '?')}" if f["duplicate_of"] else ""),
+              f["content_hash"], _detail(f)] for f in r.listed_findings],
+            mono_cols=(6,), widths=(16, 14, 14, 7, 7, 8, 12, 22)))
         parts.append("<p class='muted'>" + " ".join(
             f"<b>{_e(s.label)}:</b> {_e(s.explanation)}" for s in ValidationStatus
             if s not in (ValidationStatus.FOUND, ValidationStatus.DUPLICATE)) + "</p>")

@@ -13,13 +13,15 @@ from recoverx.core.config import AppConfig
 from recoverx.core.errors import AuthorizationError
 from recoverx.database.repository import Repository
 from recoverx.engines.carving.types import FileType
-from recoverx.reporting.csv_report import safe_cell
+from recoverx.reporting.csv_report import safe_cell, write_csv_files
 from recoverx.reporting.html_report import render_html
 from recoverx.reporting.model import build_case_report
 from recoverx.services.case_service import CaseService
 from recoverx.services.export_service import ExportService
+from recoverx.services.recovery_service import RecoveryService
 from recoverx.services.report_service import ReportService
 from recoverx.services.scan_service import ScanService
+from tools.rx_images import FatImage
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -61,7 +63,7 @@ def test_report_model_facts(worked_case):
     assert r.totals["candidates"] == 3 and r.totals["validated"] == 2 and r.totals["corrupted"] == 1
     assert r.totals["exported_files"] == 2
     assert any(src.source_hash in f for f in r.facts)
-    assert any("2 carved file(s) exported" in f for f in r.facts)
+    assert any("2 recovered file(s) exported" in f for f in r.facts)
     assert any("not a measured recovery rate" in a for a in r.assumptions)
     assert r.limitations and not any("%" in x for x in r.facts if "probab" in x)
 
@@ -73,6 +75,35 @@ def test_html_escapes_untrusted_text(worked_case):
     for needle in (case.case_number, src.source_hash, "Observed facts", "Interpretation", "Technical limitations",
                    "Audit trail", "Corrupted"):
         assert needle in html
+
+
+def test_report_shows_recovery_status_and_original_names(data_dir, tmp_path, make):
+    cfg = AppConfig.load()
+    repo = Repository(cfg.db_path)
+    case = CaseService(repo, "t").create_case(customer_reference="c", device_reference="", authorized_by="O",
+                                              authorization_scope="s", owner_authorization_confirmed=True)
+    img = FatImage()
+    img.add_file("/=EVIL.JPG", make["jpeg"](), start=200)
+    img.add_file("/EMPTY.JPG", b"", start=0)
+    img.delete("/=EVIL.JPG")
+    img.delete("/EMPTY.JPG")
+    scans = ScanService(repo, cfg)
+    src = scans.register_image_source(case.id, img.save(tmp_path / "card.img"))
+    scan = RecoveryService(repo, cfg, scans).quick_scan(case.id, src.id)
+    with repo.transaction() as conn:  # a result without a position, as ext4 metadata-only records have
+        assert conn.execute("UPDATE findings SET source_offset=-1 WHERE scan_id=? AND file_size=0",
+                            (scan.scan_id,)).rowcount == 1
+    report = build_case_report(repo, case.id, "t")
+    html = render_html(report)
+    assert "EVIL.JPG" in html and "Recoverable" in html and "0x-1" not in html
+    assert any(f.startswith("Recovery status of the candidates: 1 recoverable") for f in report.facts)
+    out = tmp_path / "csv"
+    out.mkdir()
+    with open(write_csv_files(report, out)[0], newline="", encoding="utf-8-sig") as fh:
+        rows = list(csv.DictReader(fh))
+    found = next(r for r in rows if "EVIL" in r["original_name"])
+    assert found["recovery_status"] == "recoverable" and found["recovery_method"] == "fat_deleted_entry"
+    assert not any(v.startswith("=") for r in rows for v in r.values())
 
 
 def test_csv_formula_injection_neutralised():
