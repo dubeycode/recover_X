@@ -13,6 +13,7 @@ from recoverx.services.export_service import ExportService
 from recoverx.services.recovery_service import RecoveryService
 from recoverx.services.report_service import ReportService
 from recoverx.services.scan_service import ScanService
+from recoverx.ui.permission import ask_permission
 
 
 class AppContext(QObject):
@@ -41,12 +42,15 @@ class AppContext(QObject):
             self.set_active_case(self.cases.get(self.active_case.id))
 
     def require_case(self, parent: QWidget) -> Case | None:
+        """The active case. Without one, a short question about permission creates it; None if that is cancelled."""
         case = self.active_case
         if case is None:
-            QMessageBox.information(parent, "No active case",
-                                    "Create or select a case under 'Cases & New Recovery' first. "
-                                    "Every analysis must belong to an authorized case.")
-            return None
+            fields = ask_permission(parent, self.config.operator_name)
+            if fields is None:
+                return None
+            case = self.cases.create_case(**fields)
+            self.set_active_case(case)
+            self.data_changed.emit()
         if not case.is_authorized:
             QMessageBox.warning(parent, "Case not authorized", "The active case is closed or has no recorded authorization.")
             return None
