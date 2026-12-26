@@ -45,6 +45,7 @@ class Scenario:
 TO_DELETED = Route("Open Android → Recently deleted", "android", "deleted")
 TO_CURRENT = Route("Open Android → Current files", "android", "current")
 TO_PREVIEWS = Route("Open Android → Deleted photo search", "android", "search")
+TO_HELP = Route("What can I do without the screen?", "android", "help")
 TO_SD = Route("Open SD Card Recovery", "sd")
 TO_BACKUP = Route("Backup Analyzer (planned)", "backup")
 
@@ -112,8 +113,11 @@ SCENARIOS: list[Scenario] = [
         cannot=["Accept the \"Allow USB debugging?\" prompt for you: if this computer was never allowed, someone "
                 "must see the screen (repair it, or use an external display or USB mouse if the phone supports it).",
                 "Unlock the phone: RecoverX never bypasses the lock screen."],
-        now=["Hold the power button for about 10 seconds to force a restart, then connect the USB cable."],
-        routes=[TO_CURRENT],
+        now=["Look for a backup first: sign in at photos.google.com with the owner's account.",
+             "If the phone still rings or vibrates, do not restart it: after a restart its data stays encrypted until "
+             "the PIN is entered. Connect it to a computer it already trusts.",
+             "Only if it shows no sign of life: charge it, then hold the power button for about 10 seconds."],
+        routes=[TO_HELP, TO_CURRENT, TO_SD],
     ),
     Scenario(
         "broken_screen", "Screen Broken", F.POSSIBLE_WITH_LIMITATIONS,
@@ -123,8 +127,11 @@ SCENARIOS: list[Scenario] = [
              "Image and scan the SD card from another card reader."],
         cannot=["Tap the screen for you: if touch is dead and debugging was never allowed, the screen must be "
                 "repaired, or a USB mouse used through an OTG adapter."],
-        now=["Protect the glass with tape so it does not break further while you work."],
-        routes=[TO_CURRENT, TO_SD],
+        now=["Look for a backup first: sign in at photos.google.com with the owner's account.",
+             "Do not restart the phone: after a restart its data stays encrypted until the PIN is entered.",
+             "Protect the glass with tape so it does not break further while you work.",
+             "If the screen must be replaced, tell the shop not to reset the phone."],
+        routes=[TO_HELP, TO_CURRENT, TO_SD],
     ),
     Scenario(
         "os_crash", "OS Crash / Update", F.LOW,
@@ -164,9 +171,9 @@ SCENARIOS: list[Scenario] = [
         "sd_card", "SD Card Formatted", F.FAVORABLE,
         "This is RecoverX's strongest case: a quick format or a corrupted card usually leaves photos and documents "
         "in place.",
-        can=["Register a read-only image of the card, check its hash, layout and feasibility, then carve JPEG, PNG "
-             "and PDF files and validate each one."],
-        cannot=["Show the original file names yet (FAT/exFAT directory parsing is planned).",
+        can=["Read a read-only image of the card: Quick Scan finds deleted files with their names where the card's "
+             "records still exist, Deep Scan finds photos, videos, documents and audio in free space without them."],
+        cannot=["Bring back names and folders that a format has erased.",
                 "Rebuild fragmented files, or recover after a full format or after new files were written.",
                 "Read the card directly: create the image first with a dedicated imaging tool."],
         now=["Stop using the card, and do not run \"repair\" or format it again.",
