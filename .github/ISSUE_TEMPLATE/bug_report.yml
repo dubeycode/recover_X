@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work or a result is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not attach customer data, card images, photos or phone serial numbers.**"
+  - type: input
+    id: version
+    attributes: {label: RecoverX version, description: "Shown on the About page", placeholder: "0.6.0"}
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes: {label: Windows version, placeholder: "Windows 11 24H2"}
+    validations: {required: true}
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [SD card or image, Android phone, Results and export, Reports, Installation, Other]
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps, description: "What did you do, step by step?"}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: "What happened, and what did you expect?"}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: Log lines, description: "Remove names, paths and serial numbers first", render: text}
