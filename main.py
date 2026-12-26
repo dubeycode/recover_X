@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
         if os.path.isdir(fonts):
             os.environ.setdefault("QT_QPA_FONTDIR", fonts)  # offscreen Qt has no fonts of its own
 
+    from PySide6.QtGui import QColor, QPalette
     from PySide6.QtWidgets import QApplication
 
     from recoverx import __version__
@@ -29,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     from recoverx.core.logging_setup import configure_logging
     from recoverx.ui.context import AppContext
     from recoverx.ui.main_window import MainWindow
-    from recoverx.ui.theme import STYLESHEET
+    from recoverx.ui.theme import ACCENT, STYLESHEET
 
     config = AppConfig.load()
     config.ensure_dirs()
@@ -39,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName("RecoverX")
+    palette = app.palette()
+    palette.setColor(QPalette.ColorRole.Link, QColor(ACCENT))  # the default blue is hard to read on dark
+    app.setPalette(palette)
     app.setStyleSheet(STYLESHEET)
     window = MainWindow(AppContext(config))
     if args.self_test:

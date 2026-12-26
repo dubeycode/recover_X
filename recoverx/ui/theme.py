@@ -86,6 +86,8 @@ QScrollBar::handle:vertical {{ background: {BORDER}; border-radius: 5px; min-hei
 QScrollBar:horizontal {{ background: {NAVY}; height: 10px; }}
 QScrollBar::handle:horizontal {{ background: {BORDER}; border-radius: 5px; min-width: 24px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+/* without this, dialogs keep the light background of a light Windows theme behind light text */
+QDialog {{ background: {CHARCOAL}; }}
 QToolTip {{ background: {CHARCOAL_2}; border: 1px solid {BORDER}; padding: 4px; }}
 QSplitter::handle {{ background: {BORDER}; }}
 QPushButton#Segment {{ background: {NAVY_2}; border: 1px solid {BORDER}; border-radius: 14px; padding: 5px 14px;
