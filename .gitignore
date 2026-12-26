@@ -14,3 +14,11 @@ output/
 *.E01
 tools/adb.exe
 tools/*.dll
+# built native modules
+recoverx/native/bin/
+native/**/build/
+native/**/target/
+# local editor and tool settings
+.vscode/
+.idea/
+.ruff_cache/
