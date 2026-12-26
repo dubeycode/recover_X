@@ -159,13 +159,13 @@ def service(data_dir):
     return AndroidService(repo, cfg, exports, AdbClient(runner=phone)), case, exports, phone
 
 
-def test_service_device_analysis_and_search_are_audited(service, tmp_path):
+def test_service_device_analysis_and_search_are_audited(service, out):
     svc, case, exports, phone = service
     _, report = svc.device_analysis(case.id, "SER1")
     assert report.facts["Raw read of userdata"].startswith("Permission denied")
     result = svc.deleted_photo_search(case.id, "SER1")
     assert exports.phone_copies(case.id) == []  # shown, not saved
-    result = svc.save_photo_search(case.id, "SER1", result, result.items, tmp_path, case.case_number)
+    result = svc.save_photo_search(case.id, "SER1", result, result.items, out, case.case_number)
     manifest = list(csv.DictReader(open(result.destination / "manifest.csv", encoding="utf-8")))
     statuses = sorted(r["recovery_status"] for r in manifest)
     assert statuses == ["", "", "backup_available", "partially_recoverable"]
@@ -173,10 +173,9 @@ def test_service_device_analysis_and_search_are_audited(service, tmp_path):
     assert copies[0]["kind"] == "photo_search" and copies[0]["files"] == 2
 
 
-def test_search_keeps_nothing_until_it_is_saved(service, tmp_path):
+def test_search_keeps_nothing_until_it_is_saved(service, out):
     svc, case, exports, _ = service
-    temp, out = svc.config.temp_dir, tmp_path / "out"
-    out.mkdir()
+    temp = svc.config.temp_dir
     first = svc.deleted_photo_search(case.id, "SER1")
     assert first.destination.is_relative_to(temp) and first.items
     second = svc.deleted_photo_search(case.id, "SER1")
@@ -191,23 +190,21 @@ def test_search_keeps_nothing_until_it_is_saved(service, tmp_path):
     assert all(sha256_file(i.local_path) == i.sha256 for i in saved.items)  # saved copies do not depend on temp
 
 
-def test_finds_are_sorted_by_type_and_saved_in_one_folder_per_type(service, tmp_path):
+def test_finds_are_sorted_by_type_and_saved_in_one_folder_per_type(service, out):
     svc, case, _, phone = service
     phone.files.update({path: content for path, (content, _) in OTHER_TYPES.items()})
     result = svc.deleted_photo_search(case.id, "SER1")
     by_path = {i.remote_path: i for i in result.items}
     assert {p: by_path[p].category for p in OTHER_TYPES} == {p: c for p, (_, c) in OTHER_TYPES.items()}
     assert by_path[WA + ".Shared/bill"].type_label == "PDF"  # by content: the file has no extension
-    saved = svc.save_photo_search(case.id, "SER1", result, result.items, tmp_path, case.case_number)
+    saved = svc.save_photo_search(case.id, "SER1", result, result.items, out, case.case_number)
     for it in saved.items:
         assert it.local_path.relative_to(saved.destination).parts[0] == CATEGORIES[it.category]
     svc.discard_photo_search()
 
 
-def test_failed_or_cancelled_work_leaves_no_copies(service, tmp_path):
+def test_failed_or_cancelled_work_leaves_no_copies(service, out):
     svc, case, _, _ = service
-    out = tmp_path / "out"
-    out.mkdir()
     cancelled = CancelToken()
     cancelled.cancel()
     with pytest.raises(OperationCancelled):

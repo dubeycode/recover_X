@@ -181,3 +181,9 @@ def data_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monke
     d = tmp_path_factory.mktemp("d") / "app"  # short: report folders must fit the Windows path limit on every PC
     monkeypatch.setenv("RECOVERX_DATA_DIR", str(d))
     return d
+
+
+@pytest.fixture
+def out(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Empty folder to save to. Its path is short, unlike tmp_path, which contains the name of the test."""
+    return tmp_path_factory.mktemp("o")

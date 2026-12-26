@@ -242,7 +242,7 @@ def test_android_search_shows_one_type_at_a_time(app, data_dir, tmp_path, monkey
     win.close()
 
 
-def test_android_photo_search_and_device_analysis_tabs(app, data_dir, tmp_path, monkeypatch):
+def test_android_photo_search_and_device_analysis_tabs(app, data_dir, out, monkeypatch):
     """Deleted-photo search hides gallery copies by default; Device analysis shows the phone's raw-read answer."""
     from test_photo_search import FakePhone
 
@@ -266,8 +266,6 @@ def test_android_photo_search_and_device_analysis_tabs(app, data_dir, tmp_path, 
     page.refresh_devices()
     _wait(app, page)
     assert page.search_btn.isEnabled() and page.analyze_btn.isEnabled()
-    out = tmp_path / "out"
-    out.mkdir()
     page.dest = out
     page.search_photos()
     _wait(app, page)
@@ -298,7 +296,7 @@ def test_android_photo_search_and_device_analysis_tabs(app, data_dir, tmp_path, 
     assert not list(ctx.config.temp_dir.iterdir()) and list(out.iterdir())
 
 
-def test_android_personal_data_backup_tab(app, data_dir, tmp_path, monkeypatch):
+def test_android_personal_data_backup_tab(app, data_dir, out, monkeypatch):
     """Contacts & messages tab reads the content providers and writes a .vcf and .csv files."""
     from test_personal_data import FakePhone
 
@@ -321,8 +319,6 @@ def test_android_personal_data_backup_tab(app, data_dir, tmp_path, monkeypatch):
     page.refresh_devices()
     _wait(app, page)
     assert page.backup_personal_btn.isEnabled()
-    out = tmp_path / "out"
-    out.mkdir()
     page.dest = out
     page.backup_personal()
     _wait(app, page)
