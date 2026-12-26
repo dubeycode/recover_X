@@ -43,7 +43,7 @@ _LABELS = {
 _EXPLAIN = {
     ValidationStatus.FOUND: "A file signature was found; the candidate has not been checked.",
     ValidationStatus.VALIDATED: "Structure checks passed (and decoding, for images). This does not prove the file is the original.",
-    ValidationStatus.PARTIALLY_VALID: "The file is readable but has defects; some content may be damaged.",
+    ValidationStatus.PARTIALLY_VALID: "The file is readable but has defects; some of its content is damaged or missing.",
     ValidationStatus.CORRUPTED: "An end marker exists but structure or decoding failed.",
     ValidationStatus.INCOMPLETE: "No end marker was found; the file may be fragmented, truncated or overwritten.",
     ValidationStatus.DUPLICATE: "Identical bytes were already found elsewhere in this scan.",
@@ -57,6 +57,12 @@ class ValidationResult:
     status: ValidationStatus
     detail: str
     checks: list[str] = field(default_factory=list)  # checks that actually ran
+    #: True only when checksums cover *all* content and match; needed to call a file complete
+    verified: bool = False
+    #: True when all content was read by a strict decoder that found no contradiction. Strong evidence, not proof.
+    no_damage_found: bool = False
+    #: what was not checked, for formats without such a check
+    unverified: str = ""
 
     def summary(self) -> str:
         ran = f" Checks: {', '.join(self.checks)}." if self.checks else ""

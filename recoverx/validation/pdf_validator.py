@@ -49,6 +49,7 @@ def validate_pdf(data_source: ByteSource, boundary: Boundary) -> ValidationResul
             + (f" {note}." if note else "")
             + " Page contents not parsed.",
             checks,
+            unverified="the page contents are not checked; damaged pages are possible",
         )
     return ValidationResult(
         ValidationStatus.PARTIALLY_VALID,

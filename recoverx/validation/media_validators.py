@@ -4,7 +4,7 @@ A matching signature proves nothing. These validators check the structure
 found by the boundary walker and then go one step further:
 
 - ZIP: every member is decompressed and its CRC-32 compared (``zipfile``),
-  bounded by a decompressed-size safety limit.
+  read in pieces and bounded by a decompressed-size safety limit.
 - MP4: the ``moov`` index is parsed; it must contain a movie header and tracks
   whose chunk offsets point inside the carved bytes. Frames are not decoded.
 - WAV: the ``fmt`` chunk must describe a sane stream and the ``data`` chunk must
@@ -19,10 +19,13 @@ import wave
 import zipfile
 
 from recoverx.engines.carving.types import Boundary
-from recoverx.sources.base import ByteSource
+from recoverx.core.errors import OperationCancelled
+from recoverx.sources.base import ByteSource, SourceStream
+from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.validation.status import ValidationResult, ValidationStatus
 
 ZIP_MAX_RATIO = 16  # decompressed bytes allowed per byte of decode budget (zip-bomb guard)
+ZIP_LARGE_RATIO = 4  # and per byte of an archive that is itself larger than the budget
 
 
 def _structure_gate(boundary: Boundary, checks: list[str]) -> ValidationResult | None:
@@ -33,21 +36,19 @@ def _structure_gate(boundary: Boundary, checks: list[str]) -> ValidationResult |
 
 
 # ---------------------------------------------------------------------- ZIP
-def validate_zip(data: ByteSource, boundary: Boundary, max_decode_bytes: int) -> ValidationResult:
+def validate_zip(data: ByteSource, boundary: Boundary, max_decode_bytes: int,
+                 cancel: CancelToken = NEVER) -> ValidationResult:
     checks = ["signature", "local/central header walk", "end-of-central-directory cross-check"]
     gate = _structure_gate(boundary, checks)
     if gate:
         return gate
-    if data.size > max_decode_bytes:
-        return ValidationResult(ValidationStatus.NOT_VALIDATED,
-                                f"Structure walked, but {data.size} bytes exceeds the decode safety limit.", checks)
     try:
-        zf = zipfile.ZipFile(io.BytesIO(data.read_at(0, data.size)))
+        zf = zipfile.ZipFile(io.BufferedReader(SourceStream(data, cancel), 1 << 20))
     except (zipfile.BadZipFile, OSError, ValueError) as exc:
         return ValidationResult(ValidationStatus.CORRUPTED, f"ZIP directory unreadable: {exc}", checks)
     infos = zf.infolist()
     total = sum(i.file_size for i in infos)
-    if total > max_decode_bytes * ZIP_MAX_RATIO:
+    if total > max(max_decode_bytes * ZIP_MAX_RATIO, data.size * ZIP_LARGE_RATIO):
         return ValidationResult(ValidationStatus.NOT_VALIDATED,
                                 f"Members would decompress to {total} bytes, above the safety limit; CRCs not checked.",
                                 checks)
@@ -61,7 +62,9 @@ def validate_zip(data: ByteSource, boundary: Boundary, max_decode_bytes: int) ->
         try:
             with zf.open(info) as fh:
                 while fh.read(1 << 20):
-                    pass
+                    cancel.raise_if_cancelled()
+        except OperationCancelled:
+            raise
         except NotImplementedError:
             skipped += 1
         except Exception as exc:  # bad CRC, truncated stream, invalid deflate data
@@ -77,7 +80,7 @@ def validate_zip(data: ByteSource, boundary: Boundary, max_decode_bytes: int) ->
     note = f" {skipped} encrypted/unsupported member(s) not checked." if skipped else ""
     return ValidationResult(ValidationStatus.VALIDATED,
                             f"{kind} with {len(infos)} member(s); every checked member decompressed with a matching CRC.{note}",
-                            checks)
+                            checks, verified=not skipped, unverified=note.strip())
 
 
 # ---------------------------------------------------------------------- MP4
@@ -172,7 +175,8 @@ def validate_mp4(data: ByteSource, boundary: Boundary, max_decode_bytes: int) ->
                                         "(file truncated, fragmented on disk, or carved from a different start).", checks)
     return ValidationResult(ValidationStatus.VALIDATED,
                             f"{len(traks)} track(s), {seconds:.1f} s; all {len(offsets)} chunk offsets inside the media data."
-                            " Frames not decoded.", checks)
+                            " Frames not decoded.", checks,
+                            unverified="the video and audio data itself is not checked; damaged scenes are possible")
 
 
 # ---------------------------------------------------------------------- WAV
@@ -203,4 +207,5 @@ def validate_wav(data: ByteSource, boundary: Boundary, max_decode_bytes: int) ->
     if data_size % align:
         return ValidationResult(ValidationStatus.PARTIALLY_VALID, f"{detail}; data length is not a whole number of frames.",
                                 checks)
-    return ValidationResult(ValidationStatus.VALIDATED, detail + ". Audio samples not checked for content.", checks)
+    return ValidationResult(ValidationStatus.VALIDATED, detail + ". Audio samples not checked for content.", checks,
+                            unverified="WAV has no checksum; damaged passages are possible")
