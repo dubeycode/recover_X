@@ -1,4 +1,4 @@
-"""Build the optional native module, run its tests and put it where the application loads it from.
+"""Build the optional native module and program, run their tests and put them where the application loads them from.
 
     python -m tools.build_native
     python -m tools.build_native --skip-tests
@@ -85,7 +85,9 @@ def build_cpp(env: dict[str, str], test: bool) -> None:
     if test:
         run([str(Path(cmake).with_name("ctest" + (".exe" if WINDOWS else ""))), "--test-dir", str(build),
              "--output-on-failure"], CPP, env)
-    install(build / f"rx_media{SUFFIX}", f"rx_media{SUFFIX}")
+    program = "rx_rebuild" + (".exe" if WINDOWS else "")
+    for name in (f"rx_media{SUFFIX}", program):
+        install(build / name, name)
 
 
 def main() -> int:
