@@ -51,6 +51,12 @@ def library_path(name: str) -> Path:
     return Path(__file__).resolve().parent / "bin" / f"{name}{suffix}"
 
 
+def program(name: str) -> Path | None:
+    """A compiled program of RecoverX (``native/bin/<name>``), or None when it is not built or switched off."""
+    path = library_path(name).with_suffix(".exe" if sys.platform == "win32" else "")
+    return path if path.is_file() and not os.environ.get("RECOVERX_NO_NATIVE") else None
+
+
 @lru_cache(maxsize=1)
 def _media() -> tuple[ctypes.CDLL | None, str]:
     """The media library, or None and the reason."""
