@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QLabel
 
 from recoverx import ENGINE_VERSION, __version__
+from recoverx.engines.recovery.photo_rebuild import program_status
 from recoverx.native import media_status
 from recoverx.ui.widgets import Banner, Card, Page
 
@@ -27,20 +28,23 @@ an app's recycle bin, with original names, read-only.</li>
 detection. It can be paused, and continued after RecoverX was closed.</li>
 <li>Export to a separate destination with hash verification and a CSV manifest.</li>
 <li>Case reports in HTML, PDF and CSV, separating observed facts from interpretation.</li>
+<li>Photos that were stored in several pieces are put together when all pieces are still there.</li>
 </ul>
 <p>Full instructions: <b>docs\\USER_GUIDE.md</b> in the RecoverX folder.</p>
 <p><b>Known limitations</b></p>
 <ul>
 <li>Permanently deleted files in Android internal storage (trash emptied or expired) cannot be recovered through
 standard ADB (file-based encryption, no raw access).</li>
-<li>Fragmented files are not reassembled; carving assumes contiguous data.</li>
+<li>Only photos (JPEG) that were stored in pieces are put together, and only when every piece still exists and is
+found in time. Look at such a photo before you rely on it. Other split files stay damaged.</li>
 <li>TRIM, garbage collection, overwriting and encryption make data unrecoverable.</li>
 <li>"Validated" means structure/decoding checks passed; it does not prove a file is the original or complete.</li>
 <li>NTFS, F2FS, APFS and HFS+ records are not read; HEIC photos are not carved.</li>
 <li>Videos, PDFs, WAV and text files have no complete check: their completeness is shown as "unknown".</li>
 <li>Not independently validated; not a certified forensic tool.</li>
 </ul>
-<p>Native media check: {media_status()}. Photos are checked with libjpeg-turbo in either case.</p>
+<p>Native media check: {media_status()}. Photos are checked with libjpeg-turbo in either case. Search for split photos:
+{program_status()}.</p>
 """
 
 

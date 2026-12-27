@@ -34,8 +34,8 @@ MODES: dict[RecoveryMode, dict[str, str]] = {
         "reads": "Raw bytes of unallocated space (and, optionally, space without allocation information), searched "
                  "for JPEG, PNG, PDF, ZIP/Office, MP4/MOV and WAV structures; every hit is structure-walked and "
                  "validated.",
-        "not": "Does not reassemble fragmented files; does not read allocated clusters, so current files are not "
-               "reported.",
+        "not": "Puts split photos (JPEG) together, but no other split files; does not read allocated clusters, so "
+               "current files are not reported.",
     },
     RecoveryMode.BACKUP_RECOVERY: {
         "title": "Backup Recovery",
@@ -107,7 +107,9 @@ def analyze_image(layout: SourceLayout) -> AnalysisReport:
                 rep.notes.append("This ext4 filesystem has file-based encryption enabled: encrypted files' content "
                                  "cannot be interpreted without the owner's keys; RecoverX does not bypass it.")
     rep.capabilities.append(Capability(
-        "Fragmented-file reassembly", False, "Not implemented: carving assumes contiguous content."))
+        "Split photos (JPEG)", bool(parsed), "Quick Scan and Deep Scan look for the pieces in free space nearby. Other "
+        "split files, and photos with an overwritten piece, cannot be put together."
+        if parsed else "Needs a readable FAT, exFAT or ext filesystem that says which clusters are free."))
     return rep
 
 

@@ -174,7 +174,7 @@ SCENARIOS: list[Scenario] = [
         can=["Read a read-only image of the card: Quick Scan finds deleted files with their names where the card's "
              "records still exist, Deep Scan finds photos, videos, documents and audio in free space without them."],
         cannot=["Bring back names and folders that a format has erased.",
-                "Rebuild fragmented files, or recover after a full format or after new files were written.",
+                "Rebuild split files other than photos, or recover what a full format or new files have overwritten.",
                 "Read the card directly: create the image first with a dedicated imaging tool."],
         now=["Stop using the card, and do not run \"repair\" or format it again.",
              "Image it to another drive, then choose the image under Memory card / USB."],

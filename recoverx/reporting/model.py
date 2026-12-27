@@ -23,8 +23,9 @@ from recoverx.validation.status import ValidationStatus
 MAX_LISTED_FINDINGS = 500
 
 LIMITATIONS = [
-    "Signature carving assumes each file is stored contiguously; fragmented files are not reassembled and may be "
-    "reported as incomplete or corrupted.",
+    "Signature carving assumes each file is stored in one piece. Only JPEG photos are also searched for in separate "
+    "pieces; other split files may be reported as incomplete or corrupted. A photo put together from pieces is chosen "
+    "by how well the picture continues; that is no proof, and it must be checked by eye.",
     "\"Complete\" is stated only when checksums inside the file cover its content (PNG, ZIP and Office files). For "
     "other formats, damage that still decodes cleanly cannot be noticed; important files must be checked by eye.",
     "\"Validated\" means the structural checks listed for that file (and full decoding, for images) passed. It does "

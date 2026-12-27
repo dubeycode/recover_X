@@ -118,7 +118,8 @@ def assess_disk_image(size: int, partitions: PartitionInfo, stats: SampleStats, 
         reasons.append(f"Recognised file system(s): {', '.join(partitions.filesystems)}.")
     else:
         reasons.append("No file system recognised; only signature carving applies (no file names or folders).")
-    reasons.append("Carving cannot reassemble fragmented files and may produce false positives; results are validated individually.")
+    reasons.append("Of files stored in pieces, only photos (JPEG) can be put together. Results can be false positives; "
+                   "each one is validated.")
     if partitions.filesystems and blank < 0.5 and stats.high_entropy_ratio < 0.5:
         return FeasibilityAssessment(FeasibilityLabel.FAVORABLE, reasons + [
             "Most sampled blocks contain non-blank, non-encrypted-looking data."], factors)
