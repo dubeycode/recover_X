@@ -54,8 +54,9 @@ Bytes encode(unsigned seed, unsigned columns, unsigned rows) {
     std::mt19937 random(seed);
     const auto phase = [&random] { return static_cast<double>(random() % 628) / 100; };
     const double a = phase(), b = phase(), c = phase();
-    Bytes out{0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0};
-    out.insert(out.end(), 64, 8);
+    const Bytes start{0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0};
+    Bytes out(start.size() + 64, 8);  // 64 steps of the brightness table
+    std::copy(start.begin(), start.end(), out.begin());
     const unsigned height = rows * 8, width = columns * 8;
     const Bytes frame{0xFF, 0xC0, 0, 11, 8, static_cast<uint8_t>(height >> 8), static_cast<uint8_t>(height),
                       static_cast<uint8_t>(width >> 8), static_cast<uint8_t>(width), 1, 1, 0x11, 0};
@@ -180,7 +181,7 @@ int main() {
         Card c;
         c.add(clusters(small), 0, clusters(small).size());
         const size_t range = round % 2 ? c.bytes.size() : 170;
-        for (unsigned k = random() % 10 + 1; k > 0; --k) c.bytes[random() % range] = static_cast<uint8_t>(random());
+        for (auto k = random() % 10 + 1; k > 0; --k) c.bytes[random() % range] = static_cast<uint8_t>(random());
         c.search(0, 0.2);
     }
     Card none;
