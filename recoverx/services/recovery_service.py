@@ -101,7 +101,8 @@ class RecoveryService:
         """Everything that influences the result. A scan can only be continued with exactly the same values."""
         return {"mode": "deep_scan", "file_types": [t.value for t in file_types], "include_unmapped": include_unmapped,
                 "chunk_size": settings.chunk_size, "max_bytes": {t.value: n for t, n in settings.max_bytes.items()},
-                "pdf_update_lookahead": settings.pdf_update_lookahead, "max_decode_bytes": settings.max_decode_bytes}
+                "pdf_update_lookahead": settings.pdf_update_lookahead, "max_decode_bytes": settings.max_decode_bytes,
+                "rebuild_photos": settings.rebuild_photos}
 
     def deep_scan(self, case_id: int, source_id: int, file_types: tuple[FileType, ...] = ALL_TYPES, *,
                   include_unmapped: bool = True, progress: Callable[[CarveProgress], None] | None = None,

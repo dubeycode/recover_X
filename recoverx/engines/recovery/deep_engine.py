@@ -17,6 +17,9 @@ much of the scanned space is zero-filled, erased (0xFF), high-entropy
 When a carved file starts exactly where a deleted directory entry / inode
 points and the sizes agree, the record's name is attached (only when that name
 is proven); otherwise the file gets a generated name.
+
+A photo that does not hold together where it was found may be stored in pieces:
+the free clusters around it are searched for them (``photo_rebuild``).
 """
 
 from __future__ import annotations
@@ -28,12 +31,16 @@ from recoverx.engines.allocation import RegionKind, RegionStats
 from recoverx.engines.carving.carver import (
     CarvedCandidate, CarvePosition, CarveProgress, CarveSettings, CarveStats, SignatureCarver,
 )
-from recoverx.engines.filesystem.common import FsEntry, read_entries
+from recoverx.engines.carving.types import FileType
+from recoverx.engines.filesystem.common import FsEntry, ceil_div, read_entries
 from recoverx.engines.filesystem.volumes import SourceLayout
+from recoverx.engines.recovery.content import ContentCheck, check_content
+from recoverx.engines.recovery.jpeg_rebuild import RebuildResult
 from recoverx.engines.recovery.model import (
     AllocationStatus, RecoveryCandidate, RecoveryMethod, assess,
 )
-from recoverx.sources.base import ByteSource
+from recoverx.engines.recovery.photo_rebuild import LAYOUT, PhotoRebuilder, layout_note
+from recoverx.sources.base import ByteSource, ExtentSource
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.validation.status import ValidationStatus
 
@@ -50,6 +57,7 @@ class DeepScanStats:
     embedded_skipped: int = 0
     candidates: int = 0
     named_from_metadata: int = 0
+    photos_rebuilt: int = 0
     by_status: dict[str, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
@@ -94,6 +102,15 @@ class DeepScanEngine:
                 region_stats[RegionKind(k)] = RegionStats(**v)
             stats.candidates, stats.named_from_metadata = cstats.candidates, int(resume["named"])
             stats.by_status = dict(resume["by_status"])
+            stats.photos_rebuilt = int(resume["photos_rebuilt"])
+        total = sum(n for _start, n in regions)
+
+        def say() -> None:
+            if progress:
+                progress(CarveProgress(cstats.bytes_scanned, total, stats.candidates, 0,
+                                       "Looking for the pieces of a split photo"))
+
+        photos = PhotoRebuilder(source, cancel, say=say)
 
         def copy_stats() -> None:
             stats.bytes_scanned = cstats.bytes_scanned
@@ -106,7 +123,8 @@ class DeepScanEngine:
             if on_checkpoint:
                 on_checkpoint({"carve": asdict(cstats), "position": asdict(position),
                                "regions": {k.value: asdict(v) for k, v in region_stats.items()},
-                               "named": stats.named_from_metadata, "by_status": dict(stats.by_status)})
+                               "named": stats.named_from_metadata, "by_status": dict(stats.by_status),
+                               "photos_rebuilt": stats.photos_rebuilt})
 
         def on_chunk(offset: int, data: bytes) -> None:
             kind = amap.kind_at(offset)
@@ -115,8 +133,16 @@ class DeepScanEngine:
         def deliver(c: CarvedCandidate) -> None:
             stats.candidates += 1
             rid = f"{id_prefix}{stats.candidates:05d}"
-            cand = self._candidate(c, amap.kind_at(c.offset), deleted_by_offset.get(c.offset), rid,
-                                   layout, source_label)
+            kind, records = amap.kind_at(c.offset), deleted_by_offset.get(c.offset, [])
+            record = next((e for e in records if e.units_allocated_now == 0), None)
+            rebuilt = self._rebuilt(source, layout, photos, c, kind, record, cancel)
+            if rebuilt is not None:
+                stats.photos_rebuilt += 1
+                # The record's own (contiguous) guess may cross a file lying between the pieces: its size decides.
+                length, unit = rebuilt[0].length, layout.slot_for(c.offset).volume.unit_size
+                record = next((e for e in records if length <= e.size <= ceil_div(length, unit) * unit), None)
+                position.skip_until = max(position.skip_until, c.offset + rebuilt[0].pieces[0][1])  # its own thumbnail
+            cand = self._candidate(c, kind, record, rid, layout, source_label, rebuilt)
             if c.duplicate_of_index is not None:
                 cand.duplicate_of = f"{id_prefix}{c.duplicate_of_index + 1:05d}"
             if cand.original_name:
@@ -130,24 +156,51 @@ class DeepScanEngine:
                          stats=cstats, position=position, on_checkpoint=checkpoint, known_hashes=known_hashes)
         finally:
             copy_stats()
+            stats.notes += photos.stats.notes()
         return stats
 
+    def _rebuilt(self, source: ByteSource, layout: SourceLayout, photos: PhotoRebuilder, c: CarvedCandidate,
+                 kind: RegionKind, record: FsEntry | None,
+                 cancel: CancelToken) -> tuple[RebuildResult, ContentCheck] | None:
+        """Pieces and content of a split photo, when the search gives a sound one."""
+        slot = layout.slot_for(c.offset)
+        if (not self.settings.rebuild_photos or c.file_type is not FileType.JPEG or kind is not RegionKind.UNALLOCATED
+                or c.validation.status is ValidationStatus.VALIDATED or slot is None or slot.volume is None):
+            return None
+        found = photos.rebuild(slot.volume, c.offset, record.size if record is not None else 0)
+        if found is None:
+            return None
+        check = check_content(ExtentSource(source, found.pieces), extension_hint="jpg", settings=self.settings,
+                              cancel=cancel)
+        if check.validation.status is not ValidationStatus.VALIDATED:
+            return None
+        photos.stats.rebuilt += 1
+        return found, check
+
     @staticmethod
-    def _deleted_records(layout: SourceLayout) -> dict[int, FsEntry]:
-        out: dict[int, FsEntry] = {}
+    def _deleted_records(layout: SourceLayout) -> dict[int, list[FsEntry]]:
+        out: dict[int, list[FsEntry]] = {}
         for vol in layout.volumes:
             for e in read_entries(vol, vol.notes.append):
-                if e.deleted and not e.is_dir and e.extents and e.units_allocated_now == 0:
-                    out.setdefault(e.extents[0][0], e)
+                if e.deleted and not e.is_dir and e.extents:
+                    out.setdefault(e.extents[0][0], []).append(e)
         return out
 
     def _candidate(self, c: CarvedCandidate, kind: RegionKind, record: FsEntry | None, rid: str,
-                   layout: SourceLayout, source_label: str) -> RecoveryCandidate:
+                   layout: SourceLayout, source_label: str,
+                   rebuilt: tuple[RebuildResult, ContentCheck] | None = None) -> RecoveryCandidate:
+        extents, length, validation = [(c.offset, c.length)], c.length, c.validation
+        digest, end_found, layout_kind = c.sha256, c.boundary.end_found, "contiguous_assumed"
         allocation = AllocationStatus.UNALLOCATED if kind is RegionKind.UNALLOCATED else AllocationStatus.UNKNOWN
         method = (RecoveryMethod.CARVED_UNALLOCATED if allocation is AllocationStatus.UNALLOCATED
                   else RecoveryMethod.CARVED_UNMAPPED)
         meta: dict[str, object] = {"boundary_notes": c.boundary.notes,
                                    **{k: v for k, v in c.boundary.extra.items() if k != "ext"}}
+        if rebuilt is not None:
+            found, check = rebuilt
+            extents, length, validation = found.pieces, found.length, check.validation
+            digest, end_found, layout_kind = check.sha256, check.end_found, LAYOUT
+            meta = {"layout": LAYOUT, "layout_note": layout_note(found)}
         slot = layout.slot_for(c.offset)
         if slot is not None and slot.volume is not None:
             meta["filesystem"] = slot.volume.kind
@@ -156,23 +209,23 @@ class DeepScanEngine:
                 meta["cluster_or_block"] = unit
                 meta["unit_aligned"] = slot.volume.unit_offset(unit) == c.offset
         name = path = None
-        if record is not None and (record.size == c.length or (c.boundary.end_found and c.length <= record.size)):
+        if record is not None and (record.size == length or (end_found and length <= record.size)):
             meta["matching_deleted_record"] = {"name_in_metadata": record.name_hint, "folder": record.path,
                                                "size_in_metadata": record.size, "times": record.times}
             if record.name_reliable:
                 name, path = record.name_hint, record.full_path
-        layout_kind = "contiguous_assumed"
-        a = assess(validation=c.validation, allocation=allocation,
-                   layout=layout_kind, file_type=c.file_type.value, end_found=c.boundary.end_found,
-                   content_present=True)
+        a = assess(validation=validation, allocation=allocation,
+                   layout=layout_kind, file_type=c.file_type.value, end_found=end_found,
+                   content_present=True,
+                   size_confirmed=rebuilt is not None and record is not None and not rebuilt[0].message)
         label = slot.label if slot is not None else "outside partitions"
         return RecoveryCandidate(
             recovery_id=rid, generated_name=f"{rid}_{c.offset:012X}.{c.extension}", original_name=name,
-            original_path=path, file_type=c.file_type.value, extension=c.extension, estimated_size=c.length,
-            storage_source=f"{source_label} · {label}", byte_offset=c.offset, extents=[(c.offset, c.length)],
-            recovery_method=method, allocation_status=allocation, validation_status=c.validation.status,
-            validation_detail=c.validation.summary(), confidence=a.confidence, completeness=a.completeness,
+            original_path=path, file_type=c.file_type.value, extension=c.extension, estimated_size=length,
+            storage_source=f"{source_label} · {label}", byte_offset=c.offset, extents=extents,
+            recovery_method=method, allocation_status=allocation, validation_status=validation.status,
+            validation_detail=validation.summary(), confidence=a.confidence, completeness=a.completeness,
             recovery_status=a.status,
-            preview_available=c.file_type.value in PREVIEW_TYPES and c.validation.status in (
+            preview_available=c.file_type.value in PREVIEW_TYPES and validation.status in (
                 ValidationStatus.VALIDATED, ValidationStatus.PARTIALLY_VALID),
-            failure_reason=a.failure_reason, sha256=c.sha256, end_found=c.boundary.end_found, metadata=meta)
+            failure_reason=a.failure_reason, sha256=digest, end_found=end_found, metadata=meta)

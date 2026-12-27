@@ -17,13 +17,15 @@ For every deleted record:
    current files, retry with those clusters skipped; on FAT32, if the first
    cluster's high word was cleared (Windows does this), search the
    possible high words for the one where the file's header actually is.
+5. FAT and exFAT photos that still do not hold together: search the free clusters
+   for the missing pieces (``photo_rebuild``). The recorded size must match.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from recoverx.engines.carving.carver import CarveSettings, sniff_type
 from recoverx.engines.carving.types import FileType
@@ -38,6 +40,7 @@ from recoverx.engines.recovery.content import ContentCheck, check_content
 from recoverx.engines.recovery.model import (
     AllocationStatus, RecoveryCandidate, RecoveryMethod, RecoveryStatus, assess,
 )
+from recoverx.engines.recovery.photo_rebuild import LAYOUT, PhotoRebuilder, layout_note
 from recoverx.sources.base import ByteSource, ExtentSource
 from recoverx.utils.cancel import NEVER, CancelToken
 from recoverx.utils.paths import safe_component
@@ -57,6 +60,7 @@ class MetadataScanStats:
     candidates: int = 0
     by_status: dict[str, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    photos_rebuilt: int = 0
 
 
 def _method(volume: Volume) -> RecoveryMethod:
@@ -80,6 +84,7 @@ def allocation_of(entry: FsEntry) -> AllocationStatus:
 class MetadataRecoveryEngine:
     def __init__(self, settings: CarveSettings | None = None) -> None:
         self.settings = settings or CarveSettings()
+        self._rebuilder: PhotoRebuilder | None = None
 
     def scan(self, source: ByteSource, layout: SourceLayout, on_candidate: Callable[[RecoveryCandidate], None], *,
              source_label: str = "source", id_prefix: str = "REC-", cancel: CancelToken = NEVER,
@@ -87,6 +92,8 @@ class MetadataRecoveryEngine:
              stats: MetadataScanStats | None = None) -> MetadataScanStats:
         """Read all deleted records. ``stats`` is filled while the scan runs, also when it is cancelled."""
         stats = stats if stats is not None else MetadataScanStats()
+        photos = self._rebuilder = PhotoRebuilder(
+            source, cancel, say=(lambda: progress("Looking for the pieces of a split photo")) if progress else None)
         for slot in layout.slots:
             if slot.volume is None:
                 stats.notes.append(f"{slot.label}: no metadata recovery - {slot.reason}")
@@ -111,10 +118,12 @@ class MetadataRecoveryEngine:
                 except RECORD_ERRORS as exc:
                     vol.note_bad_record(f"deleted record at 0x{entry.record_offset:X}", exc)
                     continue
+                stats.photos_rebuilt = photos.stats.rebuilt
                 stats.candidates += 1
                 stats.by_status[cand.recovery_status.value] = stats.by_status.get(cand.recovery_status.value, 0) + 1
                 on_candidate(cand)
             stats.notes += [f"{slot.label}: {n}" for n in vol.notes]
+        stats.notes += photos.stats.notes()
         return stats
 
     # ------------------------------------------------------------------ helpers
@@ -170,9 +179,27 @@ class MetadataRecoveryEngine:
             return entry, primary, note
         return entry, None, note
 
+    def _rebuilt(self, source: ByteSource, vol: Volume, entry: FsEntry,
+                 cancel: CancelToken) -> tuple[FsEntry, ContentCheck, bool] | None:
+        """The entry with the layout found by searching the pieces of a split photo, when that gives a sound photo; and
+        whether every better combination was ruled out."""
+        assert self._rebuilder is not None
+        found = self._rebuilder.rebuild(vol, entry.extents[0][0], entry.size)
+        if found is None:
+            return None
+        pieces = found.pieces[:]
+        pieces[-1] = (pieces[-1][0], pieces[-1][1] + entry.size - found.length)  # bytes after the picture, same cluster
+        check = self._check(source, pieces, entry.extension, cancel)
+        if check.validation.status is not ValidationStatus.VALIDATED:
+            return None
+        self._rebuilder.stats.rebuilt += 1
+        units = sum(ceil_div(n, vol.unit_size) for _offset, n in pieces)
+        return replace(entry, extents=pieces, layout=LAYOUT, units_total=units, units_allocated_now=0,
+                       layout_note=layout_note(found)), check, not found.message
+
     def _candidate(self, source: ByteSource, vol: Volume, entry: FsEntry, source_label: str, rid: str,
                    cancel: CancelToken) -> RecoveryCandidate:
-        note = ""
+        note, settled = "", False
         check: ContentCheck | None = None
         if isinstance(vol, FatVolume) and entry.size:
             entry, check, note = self._fat_alternatives(source, vol, entry, cancel)
@@ -180,6 +207,12 @@ class MetadataRecoveryEngine:
         content_present = bool(entry.extents) and allocation is not AllocationStatus.REUSED
         if content_present and check is None:
             check = self._check(source, entry.extents, entry.extension, cancel)
+        if (check is not None and self.settings.rebuild_photos and check.file_type == FileType.JPEG.value
+                and entry.layout == "contiguous_assumed" and check.validation.status is not ValidationStatus.VALIDATED):
+            rebuilt = self._rebuilt(source, vol, entry, cancel)
+            if rebuilt is not None:
+                entry, check, settled = rebuilt
+                allocation = AllocationStatus.UNALLOCATED
         no_content = None
         if not entry.extents:
             no_content = entry.layout_note or "no content address in the metadata"
@@ -190,7 +223,8 @@ class MetadataRecoveryEngine:
         a = assess(validation=check.validation if check else None, allocation=allocation, layout=entry.layout,
                    missing_bytes=max(0, entry.size - sum(n for _off, n in entry.extents)),
                    file_type=check.file_type if check else "unknown", end_found=check.end_found if check else False,
-                   content_present=content_present, blank=check.blank if check else None, no_content_reason=no_content)
+                   content_present=content_present, blank=check.blank if check else None, no_content_reason=no_content,
+                   size_confirmed=settled)
         if entry.details.get("encrypted") and content_present and a.status is not RecoveryStatus.RECOVERABLE:
             a.failure_reason = "file content is encrypted (fscrypt); it cannot be interpreted without the key"
         ext = (check.extension if check else entry.extension) or "bin"
@@ -227,8 +261,6 @@ class MetadataRecoveryEngine:
 
 
 def _with_layout(entry: FsEntry, vol: Volume, clusters: list[int], layout: str, note: str) -> FsEntry:
-    from dataclasses import replace
-
     return replace(entry, extents=extents_from_units(vol, clusters, entry.size), layout=layout, layout_note=note,
                    units_total=len(clusters), units_allocated_now=sum(1 for c in clusters if vol.is_allocated(c)),
                    details={**entry.details, "clusters": f"{clusters[0]}-{clusters[-1]}" if clusters else ""})

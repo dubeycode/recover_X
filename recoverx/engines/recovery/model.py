@@ -14,6 +14,8 @@ conservative:
   NoFatChain flag, extent tree, or a one-cluster file) or a format whose own
   checksums prove every byte (PNG chunk CRCs, ZIP member CRCs), and content
   that was verified or strictly decoded without a contradiction. Otherwise confidence is at most **medium**.
+- A photo put together from separate pieces is at most **medium**, and **low**
+  unless a deleted record confirms its size.
 - Content in space with no allocation information may belong to a file that
   still exists; it is never rated above medium.
 - Nothing is called recovered when the space was reused (overwritten), blank
@@ -144,7 +146,7 @@ class Assessment:
 
 def assess(*, validation: ValidationResult | None, allocation: AllocationStatus, layout: str,
            file_type: str, end_found: bool, content_present: bool, blank: str | None = None,
-           no_content_reason: str | None = None, missing_bytes: int = 0) -> Assessment:
+           no_content_reason: str | None = None, missing_bytes: int = 0, size_confirmed: bool = False) -> Assessment:
     """Decide confidence / completeness / status from the evidence (see module docstring)."""
     status = validation.status if validation else None
     detail = validation.summary() if validation else ""
@@ -165,6 +167,11 @@ def assess(*, validation: ValidationResult | None, allocation: AllocationStatus,
         if allocation is AllocationStatus.PARTIALLY_REUSED:
             return Assessment(Confidence.LOW, Completeness.UNKNOWN, RecoveryStatus.PARTIALLY_RECOVERABLE,
                               "structure valid, but some clusters now belong to current files")
+        if layout == "reassembled":  # found by a search: never better than medium, and only with the recorded size
+            return Assessment(Confidence.MEDIUM if size_confirmed else Confidence.LOW, Completeness.UNKNOWN,
+                              RecoveryStatus.RECOVERABLE,
+                              "the photo was stored in separate pieces and RecoverX put them together; look at the "
+                              "picture before you rely on it")
         proven = layout in KNOWN_LAYOUTS or file_type in STRONG_INTEGRITY
         checked = validation.verified or validation.no_damage_found
         conf = Confidence.HIGH if checked and proven and not unknown_alloc else Confidence.MEDIUM

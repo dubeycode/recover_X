@@ -23,8 +23,9 @@ parsed filesystem, so files that still exist are not reported as recovered,
 and a candidate never runs on into clusters that now belong to another file
 (it ends at its region's end and is reported incomplete).
 
-Limitations (shown to operators): fragmented files are not reassembled; a
-candidate's bytes are assumed contiguous from the header.
+A candidate's bytes are assumed contiguous from the header. Split photos are
+put together afterwards by the recovery engines (``recovery/photo_rebuild.py``);
+other fragmented files are not.
 """
 
 from __future__ import annotations
@@ -86,6 +87,7 @@ class CarveSettings:
     pdf_update_lookahead: int = 4 << 20
     max_decode_bytes: int = 64 << 20
     native_search: bool = True  # use the C++ signature search when it is available (same result, faster)
+    rebuild_photos: bool = True  # the recovery engines look for the missing pieces of split photos
 
 
 @dataclass
