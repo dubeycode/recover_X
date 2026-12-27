@@ -51,7 +51,7 @@ It works only on devices and cards you own or are allowed to examine. Everything
 | Find deleted **JPEG, PNG and PDF** files in a disk image of an SD card / USB drive | Recover deleted files from app-private storage (`Android/data`, `/data/data`) |
 | Check each found file and label it (validated, corrupted, incomplete…) | Unlock a phone, bypass a PIN/password, or break encryption |
 | Copy chosen folders (DCIM, Pictures, Documents, Download…) from a phone with USB debugging allowed | Recover files that were overwritten, TRIMmed or securely erased |
-| Hash every source and exported file (SHA-256) | Rebuild files that are split into pieces on the card (fragmented) |
+| Hash every source and exported file (SHA-256) | Rebuild split (fragmented) files other than photos, or a photo of which a piece was overwritten |
 | Produce HTML, PDF and CSV reports | Read NTFS or F2FS file names (planned) |
 | Keep a permanent history of every action | Recover GIF, WebP, BMP files (planned) |
 | Engine v0.4.0 (screens next): original **file names and folders** of deleted files on FAT/exFAT/ext4 cards; videos (MP4/MOV), audio (WAV), Word/Excel/PowerPoint/ZIP | |
@@ -220,6 +220,11 @@ You can add several images to one case. Choose one in the drop-down list.
 5. **Continue last scan** appears after a Deep Scan was cancelled, or was interrupted because RecoverX or the computer stopped.
    It goes on where the scan ended and keeps the earlier results. It needs the unchanged image, the same settings and
    the same RecoverX version.
+
+**Photos stored in pieces:** when a deleted JPEG photo looks damaged, both scans search the free space nearby for its
+missing pieces and put them together. This can take up to 20 seconds per photo and 15 minutes per scan; you can cancel at
+any time. The result is marked *put together from … pieces*. **Look at such a photo before you rely on it.** If a new file
+has overwritten a piece, that part is gone and the photo stays damaged.
 
 Use both: Quick Scan gives names, Deep Scan finds what Quick Scan cannot (e.g. on ext4, or when the entry was wiped).
 
@@ -611,12 +616,12 @@ recoverx/
   database/             SQLite schema and access
   services/             case, scan, export, android, report logic (used by the UI)
   security/             authorization checks
-  native/               loader for the optional C++ module
+  native/               loader for the optional C++ module and program
   reporting/            report model, HTML, PDF, CSV
   ui/                   windows and screens
 tests/                  automated tests (incl. test_poc_deleted_recovery.py, the proof of concept)
 tools/                  developer tools: synthetic disk images, proof-of-concept runner
-native/cpp/             source of the optional C++ module
+native/cpp/             source of the optional C++ module and program
 docs/                   ARCHITECTURE.md (design, roadmap, status), RECOVERY_ENGINE.md (recovery engine, audit,
                         proof), USER_GUIDE.md (this file)
 ```

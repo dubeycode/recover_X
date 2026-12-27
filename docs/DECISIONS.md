@@ -128,3 +128,15 @@ Each entry answers the six questions of the directive. Status: **accepted** (fol
 - **Limits:** one click and internet are needed once per PC; a new version needs a new checksum in the code.
 - **Security:** a changed or damaged file is refused, also when the user supplies it. The files are signed by Google.
 - **Test:** `tests/test_platform_tools.py`, `tests/test_ui_smoke.py`.
+
+## ADR-013 – Search for split photos in a program of its own, with a Python version beside it (accepted)
+
+- **Problem:** photos stored in several pieces were found damaged although all their data was still on the card.
+- **Choice:** an A* search over the free clusters. The C++ version is a separate program, not a library function. The Python
+  version follows the same rules and is used where Windows refuses the program.
+- **Alternatives:** only C++ (would do nothing on PCs with Smart App Control); a function in `rx_media` (could not be
+  stopped, and a crash would end RecoverX); joining neighbouring free clusters only (misses most real cases).
+- **Limits:** two versions must be kept equal; a test compares them. The Python version is too slow for many large photos and for 4 KB clusters.
+- **Security:** the program reads the image only, and gets no other rights or data. Its answer is checked like foreign
+  input. This is not yet the general worker process of ADR-004.
+- **Test:** `tests/test_photo_rebuild.py`, `native/cpp/tests/jpeg_rebuild_test.cpp`, `tools/measure_photo_rebuild.py`.

@@ -13,10 +13,14 @@ without state, so they are easy to test and replace.
 - **Errors:** functions return facts and error numbers; Python decides status and confidence.
 - **Cancel and progress:** calls are short (one file). Longer work will be called chunk by chunk, with the cancel token
   checked in between.
+- **Long work is a program:** `rx_rebuild` gets a job as text lines on standard input and answers on standard output.
+  RecoverX can end it at any time, checks every line of the answer, and uses its Python version when the program is
+  missing, blocked or gives no usable answer.
 - **Isolation:** decoders move to a worker process with ADR-004.
 
 ## Windows Smart App Control
 
 When it is switched on, Windows refuses unsigned programs and libraries, including ones built on the same PC (error
-4551). RecoverX then works without the module. Do not switch the protection off for RecoverX: it cannot always be
+4551). RecoverX then works without the module and the program. The decision is made per file: of the programs built on the
+development PC, some small ones ran and `rx_rebuild` was refused. Do not switch the protection off for RecoverX: it cannot always be
 switched on again without resetting Windows. A signed release (Phase 14) solves this for users.

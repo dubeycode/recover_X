@@ -45,6 +45,26 @@ cases passed Qt's check. The search for empty areas closes this gap for baseline
 So a check without findings is not proof. RecoverX says "no damage found" and never "complete" for a JPEG. These are
 generated photos, not a success rate for real cards.
 
+## Split photos
+
+`tools/measure_photo_rebuild.py`, 2026-12-27, **Python version**, limit 10 seconds per photo (the application allows 20).
+Four generated photos of 2 megapixels per card, all of the same "camera", between text, random data and empty clusters.
+Photos put together correctly, 32 KB clusters, three cards:
+
+| JPEG kind | 2 pieces | 3 pieces | 4 pieces in mixed order |
+|---|---|---|---|
+| Baseline | 12 of 12 | 9 of 12 | 0 of 12 |
+| With restart markers | 12 of 12 | 12 of 12 | 12 of 12 |
+| Without colour subsampling, own code tables | 12 of 12 | 11 of 12 | 6 of 12 |
+
+- **No wrong photo** was returned in 162 cases with all pieces present and 108 cases with an overwritten piece (random data
+  or another photo of the same camera). That is a small sample of generated photos, not a guarantee.
+- Every photo that was not found ran out of time. Smaller clusters mean more combinations: 22 of 36 with 16 KB clusters
+  (one card), and only 4 of 18 with 4 KB clusters (one card, 20 seconds).
+- Six photos of 12 megapixels (1.2 to 2.2 MB, 2 pieces, 32 KB clusters, 20 seconds) were tried with an earlier version: four
+  were found and two ran out of time. Real camera photos are often larger.
+- The results depend on the speed of the PC. The C++ program has not been measured yet; CI prints its table.
+
 ## Not measured
 
 Real cards and drives, real camera photos, images over 1 GiB, CPU and disk use, UI response during a scan, Android

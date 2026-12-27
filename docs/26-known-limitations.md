@@ -12,7 +12,11 @@
 - **"Recoverable" does not mean undamaged.** Only PNG, ZIP and Office files have checksums that prove their content. In
   JPEG files, data of another photo can go unnoticed; video frames, audio data and PDF pages are not checked at all.
   **Open important files and check them by eye.**
-- Fragmented files are not reassembled.
+- Of files stored in pieces, only baseline JPEG photos are put together, and only when every piece still exists near the
+  header and is found within 20 seconds. Without the C++ program, large photos and cards with 4 KB clusters are often
+  not finished in that time. The
+  pieces are chosen by how well the picture continues; look at the photo before relying on it
+  ([31-photo-rebuild.md](31-photo-rebuild.md)).
 - Original folders are restored only when a deleted record names them. Lost letters in folder names are shown as `_`, so
   two deleted folders that differ only in the lost letter are saved as one. Empty folders and file dates are not restored.
 - Only a Deep Scan can be continued after a cancel or crash, and only with the same version, settings and image.

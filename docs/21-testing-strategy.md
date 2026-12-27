@@ -2,11 +2,11 @@
 
 | Layer | Today | Gap |
 |---|---|---|
-| Python | 283 tests; lint with ruff | – |
+| Python | 422 tests; lint with ruff | – |
 | Proof of concept | Delete → find → export → same SHA-256; negative cases | Real media |
 | UI | Headless smoke tests, `main.py --self-test` | Interaction, scaling |
 | Android | Simulated phone | Real devices |
-| C++ | Test programs (JPEG check, signature search) and sanitizer job written | Signature search: first run in CI |
+| C++ | Test programs (JPEG check, signature search, split photos) and sanitizer job | Split photos: first run in CI |
 | Security | Unsafe names, bombs, damaged structures | Fuzzing of the parsers |
 | CI | `.github/workflows/ci.yml`: lint, Windows with and without the C++ module, sanitizers | Not run yet: starts with the first push |
 
@@ -19,6 +19,7 @@ Rules:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest                            # everything
 .\.venv\Scripts\python.exe -m tools.measure_damage_detection    # how reliably damage in photos is noticed
+.\.venv\Scripts\python.exe -m tools.measure_photo_rebuild       # how many split photos are put together; run it alone
 ```
 
 ## Accuracy benchmark (Phase 3)

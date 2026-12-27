@@ -5,6 +5,11 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
 ## Unreleased
 
 ### Added
+- **Split photos are put together.** When a deleted JPEG photo was stored in several pieces, Quick Scan and Deep Scan search
+  the free space nearby for them. Such photos are marked, never "complete" and never of high confidence; a photo with an
+  overwritten piece stays damaged. The search is a C++ program (`rx_rebuild`) with a slower Python version for PCs where
+  Windows refuses the program. Scans of cards with many damaged photos take longer (at most 15 minutes more).
+  ([31-photo-rebuild.md](31-photo-rebuild.md))
 - **Files go back into their original folders** when they are saved (*Found files* → *Keep original folders*, on by
   default). Only folders named by the card's own records are used; other files go to `_Original folder not known`.
   The recovery status stays the top folder, and equal folders of two partitions are kept apart. `manifest.csv` has a new

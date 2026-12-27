@@ -8,7 +8,7 @@ Source of truth for completed, pending, blocked and verified work. "Verified" me
 | 1 – Core architecture | **Done 2026-12-26** | Report below. D-01 and D-08 to D-10 were fixed early |
 | Public repository | **Files done** | Licence chosen by the owner: PolyForm Noncommercial 1.0.0 (ADR-008). Public on GitHub since 2026-12-26 |
 | 2 – Native integration | **Partly done** | C++ module and CI run and pass on GitHub since 2026-12-26. Worker process (ADR-004) open. Rust deferred (ADR-002) |
-| 3 – Recovery engine | Started | Strict JPEG check done. Open: more formats, NTFS, fragments, real cards |
+| 3 – Recovery engine | Started | Strict JPEG check done. Split photos (JPEG) are put together since 2026-12-27; the C++ program for it has not run yet. Open: more formats, NTFS, real cards |
 | 4 – Performance | Pending | Bulk allocation maps done; parallel search waits for ADR-002 |
 | 5 – Android devices | Pending | Needs a test phone for verification |
 | 6 – Backup recovery | Pending | Needs sample backups |

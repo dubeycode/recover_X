@@ -67,11 +67,12 @@ All ten defects of the [audit](docs/01-existing-system-audit.md#4-confirmed-defe
 | Cancellable background scans with partial results, scan history | ✅ tested |
 | Export to a separate drive, no overwrite, hash re-verification, CSV manifest | ✅ tested |
 | **Original folders restored on saving** (FAT, exFAT, ext) when the card's own records name them; unknown folders are marked, never guessed | ✅ tested (synthetic images) |
+| **Split photos put together**: when a deleted JPEG was stored in several pieces, both scans search the free space nearby for them ([how](docs/31-photo-rebuild.md)) | ✅ tested (generated photos); C++ version ⚠ not run yet |
 | PySide6 UI: Home, Phone, Memory card / USB and Found files; under *More*: What happened? (12 situations, honest outlook + right screen), Cases, History, Reports, Overview, Settings, About | ✅ smoke-tested |
 | Case reports: HTML + PDF + CSV (findings, exports, audit), facts vs. assumptions, hashed and audited | ✅ tested (v0.2.0) |
 
 Not yet: NTFS/F2FS metadata, SQLite analysis, backup analysis,
-GIF/WebP/BMP/AVI carving, fragment reassembly, signed installer. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+GIF/WebP/BMP/AVI carving, reassembly of split files other than photos, signed installer. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Portable version: nothing to install
 

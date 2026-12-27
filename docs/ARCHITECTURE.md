@@ -16,7 +16,8 @@ where the implementation deliberately differs from them. Update the **Status** s
 - **Rust is deferred** until profiling shows a bottleneck that Python can't fix. One optional C++ module checks JPEG data
   strictly and searches signatures for Deep Scan (same result as the Python search) ([06-cpp-architecture.md](06-cpp-architecture.md)); RecoverX works without it.
   The `ByteSource` interface (`size`, `read_at`) is the seam: a native reader or scanner can be swapped in without
-  touching services or UI. Candidates for a native module later: raw-device reading, fragment reassembly, ext4/F2FS parsing.
+  touching services or UI. Candidates for a native module later: raw-device reading, ext4/F2FS parsing.
+  The search for split photos is a separate C++ program with a Python version beside it ([31-photo-rebuild.md](31-photo-rebuild.md)).
 
 ## 2. Layers (UI never contains recovery logic)
 
@@ -88,10 +89,18 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
 | 3 | Core recovery engine: FAT12/16/32, exFAT, ext2/3/4 parsers, allocation maps, Quick Scan (deleted records), allocation-aware Deep Scan, ZIP/DOCX/MP4/MOV/WAV carvers, candidate model, Device Analysis, proof of concept | ✅ engine done (v0.4.0) – **UI integration next** |
 | 3b | UI integration: SD Card page modes, Results columns; Android Deleted photo search + Device analysis | ✅ done (v0.5.0) |
 | 3c | Report columns for the new fields ✅ (v0.6.0); verification on an owner's real SD card and phone | next |
-| 4 | More carvers: GIF, BMP, WebP, AVI (RIFF), TXT heuristics; NTFS / F2FS metadata; JPEG fragment reassembly | planned |
+| 4 | More carvers: GIF, BMP, WebP, AVI (RIFF), TXT heuristics; NTFS / F2FS metadata; JPEG fragment reassembly (✅ baseline photos, unreleased) | planned |
 | 5 | SQLite analyzer: header, B-tree pages, freelist, WAL, deleted-record *candidates* | planned |
 | 6 | Backup analysis: documented, owner-provided formats only, with fixtures | planned |
 | 7 | Commercial readiness: portable ZIP (done), signed installer, retention/secure-delete controls, editions, independent validation | planned |
+
+## 6g. Status – unreleased (2026-12-27): split photos
+
+- Quick Scan and Deep Scan put baseline JPEG photos together whose pieces lie in different free clusters
+  (`engines/recovery/photo_rebuild.py`, search in `jpeg_rebuild.py` and `native/cpp/src/jpeg_rebuild.cpp`). ADR-013,
+  [31-photo-rebuild.md](31-photo-rebuild.md). Engine version `recovery-0.6.0`; no schema change.
+- 407 tests pass, 15 are skipped (they need the C++ code). **Not yet verified** with a real card. The C++ program compiles but has not
+  been run: Windows refuses it on the development PC, so its first run is in CI.
 
 ## 6f. Status – unreleased (2026-12-27): original folders
 
@@ -188,7 +197,7 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
   path safety, UI smoke.
 - **Not yet verified on real hardware:** ADB against a physical phone, scans of real multi-GB SD images
   (performance unmeasured). Do this before claiming production readiness.
-- Known limitations: no fragment reassembly; 512-byte sector assumption; FAT/exFAT names not recovered yet;
+- Known limitations at that time: no fragment reassembly; 512-byte sector assumption; FAT/exFAT names not recovered yet;
   incomplete candidates can be as large as the per-type limit (flagged `length_is_limit` and explained in the
   result detail); a PDF containing an uncompressed embedded `%PDF-` is cut at that header (reported incomplete);
   hits inside a *partially valid* or unvalidated candidate are still reported separately, so e.g. images inside a

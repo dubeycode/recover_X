@@ -21,7 +21,7 @@ RecoverX therefore has two independent ways to find deleted content:
 | Reads | The register's **deleted records** (FAT `0xE5` entries, exFAT entry sets with InUse cleared, ext inodes with `dtime` + directory slack) | The **free cupboards**: every unallocated cluster/block, byte by byte |
 | Needs | The record still exists | Nothing from the register except "which cupboards are free" |
 | Gives | Original name (when provable), folder, times, size, exact layout when known | Content only; name only if a deleted record points at the same place |
-| Fails when | The record was wiped or reused (e.g. some tools compact directories) | Content is fragmented, overwritten, blank or encrypted |
+| Fails when | The record was wiped or reused (e.g. some tools compact directories) | Content is overwritten, blank or encrypted, or stored in pieces (photos: see [31](31-photo-rebuild.md)) |
 
 ---
 
@@ -120,7 +120,8 @@ Android (`adb/`) sits beside this as logical discovery; it never feeds the raw e
 | **Filesystem analyzer** | Parses boot sectors/superblocks, FAT, exFAT bitmap, ext block bitmaps, directories, inodes, extent trees; builds an allocation map (allocated / unallocated / metadata / unknown / unreadable) | Write anything; trust a value without range checks |
 | **Logical discovery** | Lists files the filesystem still shows | Produce recovery candidates |
 | **Metadata recovery** | Turns each deleted record into a candidate; checks every cluster against the allocation structure; reads, hashes, validates content; FAT repairs (cleared high word, skip clusters of current files) | Guess names (a name is kept only when proven); call reused space recovered |
-| **Unallocated recovery** | Carves only free space (+ optionally unmapped space, clearly labelled); measures zero / 0xFF / high-entropy / data; attaches a name only when a deleted record points at the same offset with a matching size | Read allocated clusters; reassemble fragments |
+| **Unallocated recovery** | Carves only free space (+ optionally unmapped space, clearly labelled); measures zero / 0xFF / high-entropy / data; attaches a name only when a deleted record points at the same offset with a matching size | Read allocated clusters; put split files other than JPEG photos together |
+| **Split photos** | Searches free clusters near a damaged JPEG for its missing pieces ([31-photo-rebuild.md](31-photo-rebuild.md)) | Guess between two equally good results; call the result proven |
 | **File carving** | Finds headers, walks each format's structure to its real end, rejects bare signatures, skips files embedded in validated files | Trust a signature alone |
 | **File validation** | JPEG/PNG full decode, strict JPEG check (libjpeg warnings), PNG CRCs, PDF xref, ZIP member CRCs, MP4 index + chunk offsets, WAV format + `wave` module, text decode | Prove a file is the original (only the hash of a known original can) |
 | **Export** | New folder, original folders restored when a record names them, never overwrites, refuses the source's folder/drive, re-hashes against the scan-time hash, CSV manifest | Export candidates without content |
@@ -167,6 +168,7 @@ exactly what those scans did.
   (exFAT NoFatChain, FAT chain, ext extents, one-cluster file); content in unallocated space.
 - **Medium**: validated, but the layout was *assumed* contiguous (most FAT deletions, all carving), the content could not
   be checked, or the region had no allocation map (may be an existing file).
+- **Split photos** put together: medium with a recorded size and a finished comparison, else low; completeness unknown.
 - **Low**: partially valid, incomplete, corrupted, partly reused, not validatable.
 - **None**: no content – metadata only, reused (overwritten) or blank (wiped/TRIMmed).
 
@@ -329,5 +331,5 @@ Next, in order:
 1. ~~Reports: the new result columns~~ (done in v0.6.0).
 2. Verify on a real SD card imaged by the owner (FAT32 and exFAT deletions made by Windows and by a phone), and run
    Device analysis / Deleted photo search on the owner's phone.
-3. NTFS and F2FS metadata (F2FS only meaningful for unencrypted volumes), owner-provided backup parsing, fragment
-   reassembly for JPEG.
+3. NTFS and F2FS metadata (F2FS only meaningful for unencrypted volumes), owner-provided backup parsing.
+4. ~~Fragment reassembly for JPEG~~ (baseline photos done, unreleased); faster search and progressive photos are open.
