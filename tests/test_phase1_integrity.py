@@ -58,11 +58,10 @@ def picture(mode: str, options: dict, size=(333, 217), seed: int = 4) -> bytes:
     return out.getvalue()
 
 
-@pytest.mark.parametrize("mode", ["RGB", "L", "CMYK"])
-@pytest.mark.parametrize("name", VARIANTS)
+@pytest.mark.parametrize(("name", "mode"), [
+    (name, mode) for name, options in VARIANTS.items() for mode in ("RGB", "L", "CMYK")
+    if mode != "L" or "subsampling" not in options])  # grey pictures have no colour subsampling
 def test_intact_jpeg_variants_pass_the_strict_check(mode, name):
-    if mode == "L" and "subsampling" in VARIANTS[name]:
-        pytest.skip("grey pictures have no colour subsampling")
     result = validate(FileType.JPEG, picture(mode, VARIANTS[name]))
     assert result.status is ValidationStatus.VALIDATED and result.no_damage_found, result.detail
     assert not result.verified and "no checksum" in result.unverified  # strong evidence is not proof
