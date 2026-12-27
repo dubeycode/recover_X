@@ -13,6 +13,8 @@
 
 #include "rx_media.h"
 
+#include "huffman.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -51,13 +53,7 @@ private:
     size_t size_;
 };
 
-struct Huffman {
-    bool defined = false;
-    std::array<int32_t, 17> max_code{};  // largest code of each length, -1 when there is none
-    std::array<int32_t, 17> value_at{};  // index of the first value of each length minus its first code
-    std::array<uint8_t, 256> values{};
-    std::array<uint16_t, 512> fast{};    // 9-bit prefix -> length << 8 | value; 0 = longer code
-};
+using rx::Huffman;
 
 // Bits of one entropy-coded segment. Stops at the first marker; stuffed zero bytes are removed.
 class Bits {
@@ -188,33 +184,16 @@ private:
             const uint8_t info = in_.at(pos);
             const unsigned slot = info & 15u;
             if (info >> 4 > 1 || slot > 3) damaged(pos, "a Huffman table with an impossible number");
-            Huffman t;
-            std::array<unsigned, 17> count{};
-            unsigned total = 0;
-            for (unsigned i = 1; i <= 16; ++i) total += count[i] = in_.at(pos + i);
+            std::array<uint8_t, 16> lengths{};
+            size_t total = 0;
+            for (size_t i = 0; i < lengths.size(); ++i) total += lengths[i] = in_.at(pos + 1 + i);
             pos += 17;
             if (total > 256 || end - pos < total) damaged(pos, "a Huffman table is cut off");
-            for (unsigned i = 0; i < total; ++i) t.values[i] = in_.at(pos + i);
+            std::vector<uint8_t> values(total);
+            for (size_t i = 0; i < total; ++i) values[i] = in_.at(pos + i);
             pos += total;
-            int32_t code = 0;
-            int32_t index = 0;
-            for (unsigned length = 1; length <= 16; ++length) {
-                const auto n = static_cast<int32_t>(count[length]);
-                if (code + n > (1 << length)) damaged(pos, "a Huffman table with impossible codes");
-                t.value_at[length] = index - code;
-                t.max_code[length] = n ? code + n - 1 : -1;
-                if (length <= 9) {
-                    for (int32_t k = 0; k < n; ++k) {
-                        const unsigned first = static_cast<unsigned>(code + k) << (9 - length);
-                        const unsigned span = 1u << (9 - length);
-                        const auto entry = static_cast<uint16_t>(length << 8 | t.values[static_cast<size_t>(index + k)]);
-                        std::fill_n(t.fast.begin() + first, span, entry);
-                    }
-                }
-                index += n;
-                code = (code + n) << 1;
-            }
-            t.defined = true;
+            Huffman t;
+            if (!t.build(lengths, values)) damaged(pos, "a Huffman table with impossible codes");
             (info >> 4 ? ac_ : dc_)[slot] = t;
         }
     }
