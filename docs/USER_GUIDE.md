@@ -239,6 +239,10 @@ Click **Show found files →** (or open **Found files**).
 1. Tick files, or use **Tick all good files** (recoverable, has content, not a duplicate), **Tick all** or **Clear**.
    Results without content (metadata only, overwritten) cannot be exported; the export message says why.
    Files are saved under their **original name** when the filesystem proved it, otherwise under the recovery ID.
+   **Keep original folders** (on by default) puts each file back into the folder it was in on the card, for example
+   `recoverable\DCIM\100CANON`. Files whose folder the card no longer shows are saved in `_Original folder not known`;
+   RecoverX does not guess. This is common after a Deep scan. Switch it off to get all files of one status in one folder.
+   A `_` in a folder name can stand for a lost character: FAT cards lose the first letter of deleted short names.
 2. Click **Save ticked files…** and choose a folder **on a different drive** than the image.
 3. RecoverX creates a new folder, writes each file, re-hashes it and compares it with the hash from the scan.
    If the image changed since the scan, that file is refused.
@@ -481,12 +485,18 @@ To use a different data folder, set the environment variable `RECOVERX_DATA_DIR`
 
 ```
 <destination>\RecoverX_<case>_<date_time>\
-    validated\        rx_s1_000000001000.jpg ...
-    partially_valid\  ...
-    corrupted\        ...
-    incomplete\       ...
-    manifest.csv      finding_id, file, file_type, source_offset, size, validation_status, sha256
+    recoverable\
+        DCIM\100CANON\              Family Picnic.jpg ...
+        _Original folder not known\  REC-1-00007.jpg ...
+    partially_recoverable\
+        DCIM\100CANON\              ...
+    manifest.csv    one line per file: saved path, original name, original folder, type, size, status, SHA-256 ...
 ```
+
+With files from two partitions there is one more folder per partition, for example
+`recoverable\1 - card.img · partition 1 (FAT32 at 0x100000)\DCIM`. Without **Keep original folders** the files are
+directly in the status folders. Results of scans before version 0.4 use the check result (`validated`, `corrupted` …) as
+the top folder.
 
 ### Exported phone files (Workflow B)
 

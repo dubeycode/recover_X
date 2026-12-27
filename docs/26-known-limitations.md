@@ -13,6 +13,8 @@
   JPEG files, data of another photo can go unnoticed; video frames, audio data and PDF pages are not checked at all.
   **Open important files and check them by eye.**
 - Fragmented files are not reassembled.
+- Original folders are restored only when a deleted record names them. Lost letters in folder names are shown as `_`, so
+  two deleted folders that differ only in the lost letter are saved as one. Empty folders and file dates are not restored.
 - Only a Deep Scan can be continued after a cancel or crash, and only with the same version, settings and image.
 - The check before a scan compares size, time and samples of an image. A change of a few bytes with the old time restored
   is not noticed.

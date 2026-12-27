@@ -7,6 +7,10 @@ Rules:
 - Exported bytes are re-hashed and compared with the hash recorded at scan
   time; a mismatch aborts that file (the source changed).
 - A ``manifest.csv`` lists every exported file with its SHA-256.
+- Files can be put back into their original folders. Only a folder that the
+  filesystem's own records name is used; all other files go to
+  ``UNKNOWN_FOLDER``. The recovery status stays the top folder, so a damaged
+  file never sits unmarked between good ones.
 """
 
 from __future__ import annotations
@@ -16,10 +20,11 @@ import hashlib
 import json
 import logging
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from pathlib import Path
+from typing import Any
 
 from recoverx.adb.deep_scan import DeepScanResult
 from recoverx.adb.deleted_items import DeletedExportResult
@@ -34,9 +39,42 @@ from recoverx.services.scan_service import finding_source
 from recoverx.sources.base import ByteSource
 from recoverx.sources.disk_image import DiskImageSource
 from recoverx.utils.cancel import NEVER, CancelToken
-from recoverx.utils.paths import create_unique_dir, is_within, open_new_file, require_space, same_volume
+from recoverx.utils.paths import create_unique_dir, is_within, make_subdir, open_new_file, require_space, same_volume
 
 log = logging.getLogger(__name__)
+
+UNKNOWN_FOLDER = "_Original folder not known"
+
+
+def original_folder(finding: Mapping[str, Any]) -> str | None:
+    """Folder of a found file as its deleted record names it ("/" = top level), or None if no record says it.
+
+    The folder can be known although the file name is not (FAT loses the first character of a short name)."""
+    try:
+        meta = json.loads(finding["metadata_json"] or "{}")
+    except ValueError:
+        return None
+    # Quick Scan keeps the record itself; Deep Scan the deleted record that belongs to the content, if there is one.
+    record = meta if "folder" in meta else meta.get("matching_deleted_record") or {}
+    folder = record.get("folder")
+    if not isinstance(folder, str) or not folder.startswith("/"):
+        return None
+    # ext: a deleted inode without a directory entry has neither name nor folder; the parser lists it under "/".
+    if not finding["original_name"] and str(record.get("name_in_metadata", "")).startswith("<inode "):
+        return None
+    return folder
+
+
+def _storage_folders(rows: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
+    """One folder name per partition when the files come from several, so that equal folders are not mixed."""
+    keys = sorted({_storage_key(r) for r in rows if r["content_hash"] and original_folder(r) is not None})
+    if len(keys) < 2:
+        return {}
+    return {key: f"{i} - {key[1] or Path(key[0]).name}" for i, key in enumerate(keys, 1)}
+
+
+def _storage_key(row: Mapping[str, Any]) -> tuple[str, str]:
+    return row["source_path"], row["storage_source"] or ""
 
 
 @dataclass
@@ -81,6 +119,7 @@ class ExportService:
         finding_ids: list[int],
         dest_parent: Path,
         *,
+        original_folders: bool = False,
         progress: Callable[[int, int, str], None] | None = None,
         cancel: CancelToken = NEVER,
     ) -> ExportSummary:
@@ -88,10 +127,10 @@ class ExportService:
         if not finding_ids:
             raise ExportError("No findings selected.")
         marks = ",".join("?" * len(finding_ids))
-        rows = self.repo.query(
+        rows = [dict(r) for r in self.repo.query(
             f"""SELECT f.*, src.source_path, src.source_size, c.case_number FROM findings f
                 JOIN scans s ON s.id=f.scan_id JOIN sources src ON src.id=s.source_id JOIN cases c ON c.id=s.case_id
-                WHERE f.id IN ({marks}) AND s.case_id=? ORDER BY f.id""", (*finding_ids, case_id))
+                WHERE f.id IN ({marks}) AND s.case_id=? ORDER BY f.id""", (*finding_ids, case_id))]
         if len(rows) != len(set(finding_ids)):
             raise ExportError("Some selected findings do not belong to the active case.")
         self.check_destination(dest_parent, sorted({r["source_path"] for r in rows}))
@@ -102,6 +141,7 @@ class ExportService:
         dest = create_unique_dir(dest_parent, f"RecoverX_{rows[0]['case_number']}_{stamp}")
         summary = ExportSummary(dest)
         manifest_rows: list[list[object]] = []
+        storage = _storage_folders(rows) if original_folders else {}
         sources: dict[str, DiskImageSource] = {}
         bad_sources: dict[str, str] = {}  # source path -> reason it was refused (checked once, applied to all)
         outcome = "failed"
@@ -118,9 +158,13 @@ class ExportService:
                     src = self._open_checked(r, sources, bad_sources)
                     sub = dest / (r["recovery_status"] or r["validation_status"])
                     sub.mkdir(exist_ok=True)
+                    folder = original_folder(r)
+                    if original_folders:
+                        sub = make_subdir(sub, [UNKNOWN_FOLDER] if folder is None else
+                                          [storage.get(_storage_key(r), ""), *folder.split("/")])
                     # The original name only when metadata proved it; otherwise the generated recovery name.
                     name = r["original_name"] or r["filename"]
-                    path, digest = self._write(finding_source(src, dict(r)), 0, r["file_size"], sub, name, cancel)
+                    path, digest = self._write(finding_source(src, r), 0, r["file_size"], sub, name, cancel)
                     if digest != r["content_hash"]:
                         raise ExportError("exported bytes differ from scan-time hash (source changed)")
                     with self.repo.transaction() as conn:
@@ -132,7 +176,7 @@ class ExportService:
                     manifest_rows.append([r["id"], r["recovery_id"] or "", str(path.relative_to(dest)),
                                           r["original_name"] or "", r["file_type"], r["source_offset"], r["file_size"],
                                           r["recovery_method"], r["allocation_status"], r["validation_status"],
-                                          r["confidence"] or "", r["recovery_status"] or "", digest])
+                                          r["confidence"] or "", r["recovery_status"] or "", digest, folder or ""])
                     summary.exported += 1
                 except OperationCancelled:
                     raise
@@ -159,7 +203,7 @@ class ExportService:
             try:
                 self.repo.audit(case_id, f"export_{outcome}", self.config.operator_name,
                                 {"destination": str(dest), "exported": summary.exported, "failed": len(summary.failed),
-                                 "error": error})
+                                 "original_folders": original_folders, "error": error})
             except Exception:  # do not mask the original error; the log keeps the trace
                 log.exception("could not write export audit entry")
         return summary
@@ -214,7 +258,7 @@ class ExportService:
             w = csv.writer(text)
             w.writerow(["finding_id", "recovery_id", "file", "original_name", "file_type", "source_offset", "size",
                         "recovery_method", "allocation_status", "validation_status", "confidence", "recovery_status",
-                        "sha256"])
+                        "sha256", "original_folder"])
             w.writerows([[_csv_safe(v) for v in r] for r in rows])  # names from disk metadata are untrusted
         return path
 

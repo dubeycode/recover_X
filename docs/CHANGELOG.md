@@ -5,6 +5,10 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
 ## Unreleased
 
 ### Added
+- **Files go back into their original folders** when they are saved (*Found files* → *Keep original folders*, on by
+  default). Only folders named by the card's own records are used; other files go to `_Original folder not known`.
+  The recovery status stays the top folder, and equal folders of two partitions are kept apart. `manifest.csv` has a new
+  last column, `original_folder`.
 - **Back up contacts, text messages and the call log** (Phone → *Contacts & messages*). These are not files, so they are
   read over USB with Android's own read-only `content query` interface — nothing on the phone is changed and a screen
   lock is never bypassed. Contacts are saved as a `.vcf` (vCard 3.0) that any phone or Google Contacts can import;
@@ -15,6 +19,10 @@ Versions before 0.6.0 are described in [ARCHITECTURE.md](ARCHITECTURE.md) sectio
   databases, temp blobs) are carved for embedded **videos (MP4/MOV/3GP), audio (M4A/WAV) and PDF documents** as well as
   images. Non-image finds are kept as-is and labelled by type; only images are matched against the gallery. App-private
   storage (`Android/data`, `Android/obb`) is still never read.
+
+### Fixed
+- A found file with the same name as a folder at the destination was not saved on Windows ("Permission denied"). It now
+  gets a number, like any other file whose name is taken.
 
 ### Changed
 - **Deleted photos: results are sorted by type.** A list on the left shows Photos, Videos, Audio, Documents (PDF) and

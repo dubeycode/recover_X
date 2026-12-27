@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from recoverx.core.errors import RecoverXError
@@ -96,6 +96,11 @@ class ResultsPage(Page):
             sel.addWidget(b)
             self.select_btns.append(b)
         sel.addStretch(1)
+        self.folders_chk = QCheckBox("Keep original folders")
+        self.folders_chk.setChecked(True)
+        self.folders_chk.setToolTip("Puts each file back into the folder it was in on the card, as far as the card still "
+                                    "shows it. Files without a known folder are saved in a folder of their own.")
+        sel.addWidget(self.folders_chk)
         self.export_btn = QPushButton("Save ticked files…")
         self.export_btn.setObjectName("Primary")
         self.export_btn.clicked.connect(self.export)
@@ -365,9 +370,11 @@ class ResultsPage(Page):
             self.export_btn.setEnabled(True)
             self.cancel_btn.setVisible(False)
 
+        keep_folders = self.folders_chk.isChecked()
         self.export_btn.setEnabled(False)
         self.cancel_btn.setVisible(True)
         self.task = start_task(
-            lambda p, c: self.ctx.exports.export_findings(case.id, ids, dest, progress=lambda *a: p(a), cancel=c),
+            lambda p, c: self.ctx.exports.export_findings(case.id, ids, dest, original_folders=keep_folders,
+                                                          progress=lambda *a: p(a), cancel=c),
             on_result=done, on_progress=on_progress, on_error=lambda e: QMessageBox.warning(self, "Export failed", e),
             on_done=finished)

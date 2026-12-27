@@ -374,6 +374,49 @@ def test_sd_page_quick_and_deep_scan_with_core_engine(app, data_dir, tmp_path, m
     win.close()
 
 
+def test_found_files_are_saved_in_their_original_folders(app, data_dir, tmp_path, out, make, monkeypatch):
+    from tools.rx_images import FatImage
+
+    from recoverx.ui.context import AppContext
+    from recoverx.ui.main_window import MainWindow
+    from recoverx.ui.pages import results as module
+
+    ctx = AppContext(AppConfig.load())
+    ctx.config.allow_same_volume_export = True
+    win = MainWindow(ctx)
+    case = ctx.cases.create_case(customer_reference="UI", device_reference="card", authorized_by="Owner",
+                                 authorization_scope="photos", owner_authorization_confirmed=True)
+    ctx.set_active_case(case)
+    photo = make["png"]()
+    img = FatImage(size=8 << 20, fat_bits=16)
+    img.mkdir("/DCIM")
+    img.add_file("/DCIM/Lost Photo.png", photo)
+    img.delete("/DCIM/Lost Photo.png")
+    src = ctx.scans.register_image_source(case.id, img.save(tmp_path / "card.img"))
+    win.go("results", ctx.recovery.quick_scan(case.id, src.id).scan_id)
+    page = win.pages["results"]
+    messages: list[str] = []
+    monkeypatch.setattr(module.QFileDialog, "getExistingDirectory", lambda *a, **k: str(out))
+    for kind in ("information", "warning"):
+        monkeypatch.setattr(module.QMessageBox, kind, lambda *a: messages.append(a[-1]))
+
+    def save() -> list[str]:
+        before = set(out.rglob("*.png"))
+        page.select_validated()
+        page.export()
+        _wait(app, page)
+        new = set(out.rglob("*.png")) - before
+        assert all(p.read_bytes() == photo for p in new)
+        return [p.relative_to(out).as_posix().split("/", 1)[1] for p in new]
+
+    assert page.folders_chk.isChecked()  # on unless the user switches it off
+    assert save() == ["recoverable/DCIM/Lost Photo.png"], messages
+    page.folders_chk.setChecked(False)
+    assert save() == ["recoverable/Lost Photo.png"], messages
+    assert all(m.startswith("Saved 1 file(s)") for m in messages)
+    win.close()
+
+
 def test_menu_is_short_and_home_opens_each_task(app, data_dir):
     from recoverx.ui.context import AppContext
     from recoverx.ui.main_window import MainWindow

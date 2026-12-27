@@ -75,6 +75,24 @@ def safe_subdir(root: Path, segments: Iterable[str]) -> Path:
     return short if _units(str(short.absolute())) <= limit else root
 
 
+def make_subdir(root: Path, segments: Iterable[str]) -> Path:
+    """Create ``safe_subdir(root, segments)``. A saved file can already have the name of a folder that is needed (on the
+    card one of them was deleted before the other was made); that folder then gets a number, the file stays."""
+    current = root
+    for part in safe_subdir(root, segments).relative_to(root).parts:
+        for i in range(0, 10_000):
+            candidate = current / (part if i == 0 else f"{part}_{i}")
+            try:
+                candidate.mkdir(exist_ok=True)
+            except FileExistsError:
+                continue  # a file has this name
+            current = candidate
+            break
+        else:
+            raise FileExistsError(f"Could not create a folder for {part!r} in {current}")
+    return current
+
+
 def fits(path: Path) -> bool:
     """Can Windows programs open this path?"""
     return not _LIMITED or _units(str(path.absolute())) <= MAX_PATH
@@ -158,4 +176,7 @@ def open_new_file(directory: Path, filename: str):
             return path, open(path, "xb")
         except FileExistsError:
             continue
+        except PermissionError:
+            if not path.is_dir():  # Windows reports a folder of this name as "permission denied"
+                raise
     raise FileExistsError(f"Could not create a unique file for {safe!r} in {directory}")

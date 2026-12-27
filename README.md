@@ -66,6 +66,7 @@ All ten defects of the [audit](docs/01-existing-system-audit.md#4-confirmed-defe
 | Validation labels: validated, partially valid, corrupted, incomplete, not validated + exact duplicates | ✅ tested |
 | Cancellable background scans with partial results, scan history | ✅ tested |
 | Export to a separate drive, no overwrite, hash re-verification, CSV manifest | ✅ tested |
+| **Original folders restored on saving** (FAT, exFAT, ext) when the card's own records name them; unknown folders are marked, never guessed | ✅ tested (synthetic images) |
 | PySide6 UI: Home, Phone, Memory card / USB and Found files; under *More*: What happened? (12 situations, honest outlook + right screen), Cases, History, Reports, Overview, Settings, About | ✅ smoke-tested |
 | Case reports: HTML + PDF + CSV (findings, exports, audit), facts vs. assumptions, hashed and audited | ✅ tested (v0.2.0) |
 
@@ -113,7 +114,7 @@ ADB: *Phone → Set up phone connection* downloads it from Google and checks it.
 1. **Home** → choose what you want to get back. The first action asks whose device it is; the answer is recorded.
 2. **Memory card / USB** → *Choose image file…* (create the image first with a dedicated imaging tool;
    raw `\\.\PhysicalDrive` access is refused) → *Quick scan*, then *Deep scan* if something is missing.
-3. **Found files** → tick → *Save ticked files…* to another drive.
+3. **Found files** → tick → *Save ticked files…* to another drive. *Keep original folders* rebuilds the card's folders.
 4. **Phone** → accept the USB-debugging prompt on the phone →
    **Copy files** tab: *Show folders* → tick e.g. DCIM → *Copy ticked folders*;
    **Recently deleted** tab: *Find deleted files* → *Recover ticked files*;

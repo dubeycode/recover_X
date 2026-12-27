@@ -123,7 +123,7 @@ Android (`adb/`) sits beside this as logical discovery; it never feeds the raw e
 | **Unallocated recovery** | Carves only free space (+ optionally unmapped space, clearly labelled); measures zero / 0xFF / high-entropy / data; attaches a name only when a deleted record points at the same offset with a matching size | Read allocated clusters; reassemble fragments |
 | **File carving** | Finds headers, walks each format's structure to its real end, rejects bare signatures, skips files embedded in validated files | Trust a signature alone |
 | **File validation** | JPEG/PNG full decode, strict JPEG check (libjpeg warnings), PNG CRCs, PDF xref, ZIP member CRCs, MP4 index + chunk offsets, WAV format + `wave` module, text decode | Prove a file is the original (only the hash of a known original can) |
-| **Export** | New folder, never overwrites, refuses the source's folder/drive, re-hashes against the scan-time hash, CSV manifest | Export candidates without content |
+| **Export** | New folder, original folders restored when a record names them, never overwrites, refuses the source's folder/drive, re-hashes against the scan-time hash, CSV manifest | Export candidates without content |
 
 ### 3.2 How each filesystem deletes – and what that leaves
 
@@ -212,7 +212,13 @@ fingerprint from registration.
    are free → `allocation_status = unallocated`.
 5. `ExtentSource` reads 113,351 bytes; SHA-256; header says JPEG; marker walk ends at EOI; Pillow decodes it →
    `validated` → **Recoverable / medium** (layout assumed).
-6. Export writes `Holiday 2026.jpg` to a new folder, re-hashes, writes the manifest.
+6. Export writes `Holiday 2026.jpg` to a new folder, re-hashes, writes the manifest. With *Keep original folders* the
+   path is `<status>/<folder of the deleted record>/Holiday 2026.jpg`.
+
+**Where the original folder comes from** (`original_folder` in `services/export_service.py`): the `folder` of the deleted
+record (Quick Scan) or of the deleted record that starts at the same place as the carved content (Deep Scan). It is used
+even if the file name itself is not proven; the file then keeps its generated name. No record, or an ext inode without a
+directory entry, means "not known", never "top level".
 
 ---
 

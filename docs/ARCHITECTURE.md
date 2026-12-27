@@ -93,6 +93,14 @@ Standard library covers SQLite, hashing, zlib CRC, regex, subprocess (ADB).
 | 6 | Backup analysis: documented, owner-provided formats only, with fixtures | planned |
 | 7 | Commercial readiness: portable ZIP (done), signed installer, retention/secure-delete controls, editions, independent validation | planned |
 
+## 6f. Status – unreleased (2026-12-27): original folders
+
+- `ExportService.export_findings(original_folders=True)` rebuilds the folders below the status folder; the *Found files*
+  page has a check box for it, on by default. `utils/paths.py:make_subdir` creates the folders from untrusted names: no
+  way out of the destination, too long paths shortened, clashes between a file and a folder numbered.
+- No schema change: the folder was already stored in `findings.metadata_json`, so it also works for older Quick Scans.
+- 371 tests pass, 14 are skipped. **Not yet verified** with a real card.
+
 ## 6e. Status – v0.6.0 (2026-12-26): audit defects fixed, scan sessions, public repository
 
 - All ten defects of the [audit](01-existing-system-audit.md#4-confirmed-defects) are fixed.
