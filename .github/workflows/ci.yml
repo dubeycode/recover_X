@@ -28,7 +28,7 @@ jobs:
   # The application with the native module, and without it, as most users run it.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +47,9 @@ jobs:
       - name: The module must really be in use
         if: matrix.native
         run: python -c "from recoverx.native import media_status as s; print(s()); assert s() == 'active'"
+      - name: The program for split photos must really run
+        if: matrix.native
+        run: python -m pytest -q tests/test_photo_rebuild.py -k program_and_python -rs
       - run: python -m pytest -q
       - run: python main.py --self-test
       - name: The portable package can be built and starts
@@ -56,6 +59,11 @@ jobs:
         run: python -m tools.benchmark_signature_search --mib 128
       - name: How reliably damage in photos is noticed
         run: python -m tools.measure_damage_detection
+      - name: How many split photos are put together, with the C++ program
+        if: matrix.native
+        run: |
+          python -m tools.measure_photo_rebuild --program --cards 2 --photos 5 --cluster 32768
+          python -m tools.measure_photo_rebuild --program --cards 2 --photos 5 --cluster 4096
 
   # Memory errors in the C++ module: random damage under the address and undefined-behaviour sanitizers.
   sanitizers:
