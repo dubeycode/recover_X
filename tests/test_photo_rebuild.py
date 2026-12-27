@@ -72,6 +72,16 @@ def test_photo_with_an_overwritten_piece_is_never_called_whole(fill):
     assert r.outcome in ("not_found", "limit", "ambiguous") and not r.pieces
 
 
+@pytest.mark.parametrize("seed", range(4))
+def test_photos_of_a_burst_are_not_mixed_up(seed):
+    a, b = (photo(seed * 10 + n, KINDS["restart markers"], (640, 480), scene=seed) for n in (1, 2))
+    ca, cb = clusters_of(a), clusters_of(b)
+    space = b"".join([*ca[:5], *cb[:4], *ca[5:], *cb[4:]])
+    for header, original in ((0, a), (5 * CLUSTER, b)):
+        r = search(space, header)
+        assert (r.outcome == "rebuilt" and content(space, r) == original) or r.outcome == "ambiguous"
+
+
 def test_a_second_copy_of_a_piece_is_no_contradiction():
     c = clusters_of(picture(6))
     space = b"".join([*c[:6], bytes(CLUSTER), *c[6:], bytes(CLUSTER), *c[6:]])

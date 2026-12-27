@@ -217,7 +217,8 @@ class DeepScanEngine:
         a = assess(validation=validation, allocation=allocation,
                    layout=layout_kind, file_type=c.file_type.value, end_found=end_found,
                    content_present=True,
-                   size_confirmed=rebuilt is not None and record is not None and not rebuilt[0].message)
+                   size_confirmed=rebuilt is not None and record is not None and record.size == length
+                   and not rebuilt[0].message)
         label = slot.label if slot is not None else "outside partitions"
         return RecoveryCandidate(
             recovery_id=rid, generated_name=f"{rid}_{c.offset:012X}.{c.extension}", original_name=name,

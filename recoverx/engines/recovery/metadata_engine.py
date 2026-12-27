@@ -182,7 +182,7 @@ class MetadataRecoveryEngine:
     def _rebuilt(self, source: ByteSource, vol: Volume, entry: FsEntry,
                  cancel: CancelToken) -> tuple[FsEntry, ContentCheck, bool] | None:
         """The entry with the layout found by searching the pieces of a split photo, when that gives a sound photo; and
-        whether every better combination was ruled out."""
+        whether its length is exactly the recorded one and the search for a better combination was finished."""
         assert self._rebuilder is not None
         found = self._rebuilder.rebuild(vol, entry.extents[0][0], entry.size)
         if found is None:
@@ -195,7 +195,7 @@ class MetadataRecoveryEngine:
         self._rebuilder.stats.rebuilt += 1
         units = sum(ceil_div(n, vol.unit_size) for _offset, n in pieces)
         return replace(entry, extents=pieces, layout=LAYOUT, units_total=units, units_allocated_now=0,
-                       layout_note=layout_note(found)), check, not found.message
+                       layout_note=layout_note(found)), check, not found.message and found.length == entry.size
 
     def _candidate(self, source: ByteSource, vol: Volume, entry: FsEntry, source_label: str, rid: str,
                    cancel: CancelToken) -> RecoveryCandidate:

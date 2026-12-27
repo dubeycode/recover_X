@@ -1,5 +1,5 @@
 // Test of the photo rebuilder with grey pictures from a tiny encoder: pieces in order, pieces mixed, a missing piece,
-// and random damage. Run it from a sanitizer build (RX_SANITIZE=ON) to look for memory errors.
+// pictures that are hard to tell apart, and random damage. Run it from a sanitizer build (RX_SANITIZE=ON) to look for memory errors.
 
 #include "../src/jpeg_rebuild.hpp"
 
@@ -50,7 +50,9 @@ unsigned size_of(int v) {
 }
 
 // 4-bit codes 0..11 for the brightness sizes; for the details 4-bit codes: end of block, then run 0 with 1..7 bits.
-Bytes encode(unsigned seed, unsigned columns, unsigned rows) {
+// `smooth`: how slowly the picture changes from top to bottom. 9 is like a photo; with 5 it changes faster downwards than
+// sideways, which breaks the assumption of the search.
+Bytes encode(unsigned seed, unsigned columns, unsigned rows, double smooth = 9.0) {
     std::mt19937 random(seed);
     const auto phase = [&random] { return static_cast<double>(random() % 628) / 100; };
     const double a = phase(), b = phase(), c = phase();
@@ -71,7 +73,7 @@ Bytes encode(unsigned seed, unsigned columns, unsigned rows) {
     int before = 0;
     for (unsigned y = 0; y < rows; ++y)
         for (unsigned x = 0; x < columns; ++x) {
-            const int level = static_cast<int>(50 * std::sin(x / 7.0 + a) + 45 * std::cos(y / 5.0 + b) + 25 * std::sin((x + y) / 9.0 + c));
+            const int level = static_cast<int>(50 * std::sin(x / 7.0 + a) + 45 * std::cos(y / smooth + b) + 25 * std::sin((x + y) / 9.0 + c));
             const unsigned size = size_of(level - before);
             w.put(size, 4);
             value(w, level - before, size);
@@ -174,6 +176,27 @@ int main() {
         const auto r4 = lost.search(0, 5);
         expect(r4.outcome != rx::RebuildOutcome::rebuilt, "a photo with a missing piece must not be called whole", r4);
     }
+
+    // Here a mixture of both photos can fit better than the right one. No answer is fine, a wrong one is not.
+    unsigned found = 0;
+    for (unsigned seed = 1; seed <= 12; ++seed) {
+        const Bytes one = encode(seed, 40, 30, 5.0), two = encode(seed + 100, 40, 30, 5.0);
+        const auto a = clusters(one), b = clusters(two);
+        Card turns;
+        turns.add(a, 0, 6);
+        turns.add(b, 0, 5);
+        turns.add(a, 6, a.size());
+        turns.add(b, 5, b.size());
+        const auto r1 = turns.search(0, 5), r2 = turns.search(6 * kCluster, 5);
+        const auto fine = [](const rx::RebuildResult &r, bool right) {
+            return right || r.outcome != rx::RebuildOutcome::rebuilt || !r.message.empty();
+        };
+        const bool right1 = turns.holds(r1, one), right2 = turns.holds(r2, two);
+        expect(fine(r1, right1), "a mixture was given as the first photo", r1);
+        expect(fine(r2, right2), "a mixture was given as the second photo", r2);
+        found += unsigned{right1} + unsigned{right2};
+    }
+    std::printf("hard pictures: %u of 24 put together, the others refused\n", found);
 
     const Bytes small = encode(7, 20, 12);
     std::mt19937 random(1);

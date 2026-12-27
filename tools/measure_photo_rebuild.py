@@ -30,12 +30,14 @@ KINDS = {"baseline": {}, "restart markers": {"restart_marker_rows": 1},
          "4:4:4, own tables": {"subsampling": 0, "optimize": True}}
 #: how the photos lie on the card: name -> pieces per photo, are the pieces mixed, is a piece missing
 LAYOUTS = {"2 pieces": (2, False, False), "3 pieces": (3, False, False), "4 pieces, mixed order": (4, True, False),
-           "a piece overwritten": (3, False, True), "overwritten by a photo": (3, False, True)}
+           "a piece overwritten": (3, False, True), "overwritten by a photo": (3, False, True),
+           "burst, 2 pieces": (2, False, False), "burst, 3 pieces": (3, False, False)}
 
 
-def photo(seed: int, options: dict, size: tuple[int, int] = (1600, 1200)) -> bytes:
-    """Sky, hills, objects and grain: smooth and detailed areas as in a real photo."""
-    rnd = random.Random(seed)
+def photo(seed: int, options: dict, size: tuple[int, int] = (1600, 1200), scene: int | None = None) -> bytes:
+    """Sky, hills, objects and grain: smooth and detailed areas as in a real photo. ``scene``: photos of a burst have the
+    same scene, moved by a few pixels, and their own grain."""
+    rnd = random.Random(seed if scene is None else f"scene {scene}")
     colour = lambda: tuple(rnd.randrange(30, 230) for _ in range(3))  # noqa: E731
     sky = Image.new("RGB", (1, 2))
     sky.putpixel((0, 0), colour())
@@ -49,18 +51,22 @@ def photo(seed: int, options: dict, size: tuple[int, int] = (1600, 1200)) -> byt
     for _ in range(25):
         x, y, r = rnd.randrange(size[0]), rnd.randrange(size[1] // 3, size[1]), rnd.randrange(10, 120)
         (draw.ellipse if rnd.random() < 0.5 else draw.rectangle)((x, y, x + r, y + r * 2), fill=colour())
+    strength = rnd.uniform(0.05, 0.2)
+    if scene is not None:
+        rnd = random.Random(seed)
+        im = im.transform(size, Image.Transform.AFFINE, (1, 0, rnd.randrange(-6, 7), 0, 1, rnd.randrange(-6, 7)))
     im = im.filter(ImageFilter.GaussianBlur(1.5))
     grain = Image.frombytes("L", size, rnd.randbytes(size[0] * size[1])).filter(ImageFilter.GaussianBlur(0.7))
     out = io.BytesIO()
-    Image.blend(im, Image.merge("RGB", (grain,) * 3), rnd.uniform(0.05, 0.2)).save(out, "JPEG", quality=90, **options)
+    Image.blend(im, Image.merge("RGB", (grain,) * 3), strength).save(out, "JPEG", quality=90, **options)
     return out.getvalue()
 
 
 def card(seed: int, options: dict, cluster: int, photos: int, pieces: int, mixed: bool, lost: bool,
-         by_photo: bool = False) -> tuple[bytes, list[tuple[int, bytes]]]:
+         by_photo: bool = False, burst: bool = False) -> tuple[bytes, list[tuple[int, bytes]]]:
     """Free space and, for each photo, where its header is and what it was."""
     rnd = random.Random(seed)
-    originals = [photo(seed * 100 + i, options) for i in range(photos)]
+    originals = [photo(seed * 100 + i, options, scene=seed if burst else None) for i in range(photos)]
     parts: list[tuple[int, int, bytes]] = []  # photo, number of the piece, content
     for i, data in enumerate(originals):
         clusters = [data[k : k + cluster] for k in range(0, len(data), cluster)]
@@ -100,7 +106,7 @@ def compiled(job: RebuildJob, space: bytes) -> RebuildResult:
 def measure(job: tuple[str, str, int, int, int, float, bool]) -> tuple[str, str, Counter, float, float]:
     kind, layout, seed, cluster, photos, seconds, program = job
     pieces, mixed, lost = LAYOUTS[layout]
-    space, wanted = card(seed, KINDS[kind], cluster, photos, pieces, mixed, lost, "by a photo" in layout)
+    space, wanted = card(seed, KINDS[kind], cluster, photos, pieces, mixed, lost, "by a photo" in layout, "burst" in layout)
     result, worst, used = Counter(), 0.0, 0.0
     for header, original in wanted:
         search = RebuildJob(cluster, header, [(0, len(space))], 0, seconds)
