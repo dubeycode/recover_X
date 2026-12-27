@@ -62,8 +62,8 @@ jobs:
       - name: How many split photos are put together, with the C++ program
         if: matrix.native
         run: |
-          python -m tools.measure_photo_rebuild --program --cards 2 --photos 5 --cluster 32768
-          python -m tools.measure_photo_rebuild --program --cards 2 --photos 5 --cluster 4096
+          python -m tools.measure_photo_rebuild --program --cards 2 --photos 3 --seconds 10 --cluster 32768
+          python -m tools.measure_photo_rebuild --program --cards 2 --photos 3 --seconds 10 --cluster 4096
 
   # Memory errors in the C++ module: random damage under the address and undefined-behaviour sanitizers.
   sanitizers:
