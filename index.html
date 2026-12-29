@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RecoverX — File recovery for Windows</title>
+<meta name="description" content="Search SD card and USB images for deleted files and check Android trash with RecoverX, a portable Windows app. Try a sample scan in your browser.">
+<link rel="icon" href="site/logo.svg">
+<link rel="preload" href="site/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/style.css">
+<script defer src="site/demo.js"></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.5 4.7 18.5 5 18.5 5c.7 1.7.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.5 5.8.5.4.9 1.1.9 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .8"/></symbol>
+</svg>
+<header><div class="wrap bar">
+ <a class="brand" href="#top"><img src="site/logo.svg" width="31" height="31" alt="">Recover<span>X</span></a>
+ <nav><a href="#features">Features</a><a href="#how">How it works</a><a href="guide.html">Guide</a><a href="#faq">FAQ</a></nav>
+ <div class="actions"><a class="git" href="https://github.com/dubeycode/recover_X"><svg><use href="#github"/></svg>GitHub</a>
+ <a class="btn dark" href="#install"><svg><use href="#download"/></svg>Download</a></div>
+</div></header>
+<main class="wrap">
+ <section class="hero">
+  <div class="intro">
+   <a class="version" href="https://github.com/dubeycode/recover_X/releases/tag/v0.6.1"><i></i> v0.6.1 <b>/</b> Test release <span>↗</span></a>
+   <h1>File recovery,<br><span>made simple.</span></h1>
+   <p>Find deleted files on SD card and USB drive images, or restore items from Android trash. All on your Windows PC.</p>
+   <div class="actions">
+    <a class="btn blue" href="https://github.com/dubeycode/recover_X/releases/download/v0.6.1/RecoverX-0.6.1-portable.zip"><svg viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M1 1h8.4v8.4H1zm9.6 0H19v8.4h-8.4zM1 10.6h8.4V19H1zm9.6 0H19V19h-8.4z"/></svg>Download for Windows</a>
+    <a class="btn" href="#demo"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Try demo</a>
+   </div>
+   <small>Windows 10/11 (64-bit) <b>·</b> Portable ZIP <b>·</b> 46 MB</small>
+  </div>
+  <img class="art" src="site/disk.svg" width="620" height="500" alt="">
+ </section>
+ <section class="features" id="features" aria-label="Features">
+  <article><svg viewBox="0 0 24 24"><path d="M12 2 3.5 5.5v6Q4 18 12 22q8-4 8.5-10.5v-6zM8 12l3 3 5-6"/></svg><h3>Read-only scans</h3><p>Keep your source intact.</p></article>
+  <article><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10M6 8l3 2-3 2m5 0h5"/></svg><h3>Runs locally</h3><p>Your files stay on your PC.</p></article>
+  <article><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M2 12h20M8 8h8M8 16h8"/></svg><h3>Quick &amp; Deep Scan</h3><p>Two ways to find lost files.</p></article>
+  <article><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 14l3 3 5-6"/></svg><h3>File validation</h3><p>Spot damage before saving.</p></article>
+ </section>
+ <section id="demo" class="section">
+  <div class="label">Interactive demo</div><h2>Explore a sample scan.</h2>
+  <p>Pick a source and inspect a file. This demo uses sample data and never accesses your device.</p>
+  <div class="window">
+   <div class="title"><img src="site/logo.svg" width="22" alt=""> RecoverX <span>Sample results</span></div>
+   <div class="sources" aria-label="Sample source">
+    <button aria-pressed="true">SD card</button><button aria-pressed="false">USB drive</button><button aria-pressed="false">Android</button>
+   </div>
+   <div class="workspace"><div id="files"></div><article id="info" aria-live="polite"></article></div>
+   <noscript>Enable JavaScript to explore these sample files.</noscript>
+  </div>
+ </section>
+ <section class="section" id="how">
+  <div class="label">How it works</div><h2>From scan to saved files.</h2>
+  <div class="steps">
+   <article><strong>01</strong><h3>Choose your source</h3><p>Open a disk image of your memory card or USB drive. For Android, connect an unlocked phone and approve USB debugging.</p></article>
+   <article><strong>02</strong><h3>Search for files</h3><p>Quick Scan reads deleted file records. Deep Scan checks free space for recognizable files. On Android, search trash and app recycle bins.</p></article>
+   <article><strong>03</strong><h3>Review and export</h3><p>Check each file’s condition, select what you want and save to a separate drive. RecoverX verifies each copy and records it in a report.</p></article>
+  </div>
+ </section>
+ <section id="install" class="section">
+  <div class="label">Download</div><h2>Get RecoverX for Windows.</h2>
+  <p>Extract the portable ZIP and double-click <code>RecoverX.cmd</code>. No installer or admin rights required.</p>
+  <div class="actions"><a class="btn blue" href="https://github.com/dubeycode/recover_X/releases/download/v0.6.1/RecoverX-0.6.1-portable.zip"><svg><use href="#download"/></svg>Download v0.6.1</a><a href="guide.html">Read the guide →</a></div>
+  <p class="warning">This unsigned test build hasn’t been tested on real memory cards or camera photos. Keep the original media safe. If Windows blocks the app, leave protection enabled and <a href="https://github.com/dubeycode/recover_X/issues">report the issue</a>.</p>
+ </section>
+ <section id="faq" class="section">
+  <div class="label">FAQ</div><h2>Common questions.</h2>
+  <details><summary>Is RecoverX free?</summary><p>Yes, for noncommercial use under the PolyForm Noncommercial License. Commercial use requires a separate license.</p><details class="license"><summary>Read the full license</summary><div class="reading"><h4 id="acceptance">Acceptance</h4>
+<p>In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.</p>
+<h4 id="copyright-license">Copyright License</h4>
+<p>The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to <a href="#distribution-license">Distribution License</a> and make changes or new works based on the software according to <a href="#changes-and-new-works-license">Changes and New Works License</a>.</p>
+<h4 id="distribution-license">Distribution License</h4>
+<p>The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by <a href="#changes-and-new-works-license">Changes and New Works License</a>.</p>
+<h4 id="notices">Notices</h4>
+<p>You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with <code>Required Notice:</code> that the licensor provided with the software.  For example:</p>
+<blockquote>
+<p>Required Notice: Copyright Yoyodyne, Inc. (http://example.com)</p>
+</blockquote>
+<h4 id="changes-and-new-works-license">Changes and New Works License</h4>
+<p>The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.</p>
+<h4 id="patent-license">Patent License</h4>
+<p>The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.</p>
+<h4 id="noncommercial-purposes">Noncommercial Purposes</h4>
+<p>Any noncommercial purpose is a permitted purpose.</p>
+<h4 id="personal-uses">Personal Uses</h4>
+<p>Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.</p>
+<h4 id="noncommercial-organizations">Noncommercial Organizations</h4>
+<p>Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.</p>
+<h4 id="fair-use">Fair Use</h4>
+<p>You may have &quot;fair use&quot; rights for the software under the law. These terms do not limit them.</p>
+<h4 id="no-other-rights">No Other Rights</h4>
+<p>These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.</p>
+<h4 id="patent-defense">Patent Defense</h4>
+<p>If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.</p>
+<h4 id="violations">Violations</h4>
+<p>The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.</p>
+<h4 id="no-liability">No Liability</h4>
+<p><em><strong>As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.</strong></em></p>
+<h4 id="definitions">Definitions</h4>
+<p>The <strong>licensor</strong> is the individual or entity offering these terms, and the <strong>software</strong> is the software the licensor makes available under these terms.</p>
+<p><strong>You</strong> refers to the individual or entity agreeing to these terms.</p>
+<p><strong>Your company</strong> is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  <strong>Control</strong> means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.</p>
+<p><strong>Your licenses</strong> are all the licenses granted to you for the software under these terms.</p>
+<p><strong>Use</strong> means anything you do with the software requiring one of your licenses.</p>
+</div></details></details>
+  <details><summary>Can I scan a memory card directly?</summary><p>RecoverX scans a raw disk image, a sector-by-sector copy of the card. Stop using the card to avoid overwriting deleted files. Save the image on another drive. <a href="guide.html#guide-card">See how to create a disk image →</a></p></details>
+  <details><summary>Which files can Deep Scan find?</summary><p>Deep Scan looks for JPEG and PNG images, PDF documents, ZIP and Office files, MP4 and MOV videos, and WAV audio. Overwritten data cannot be recovered, and some results may be incomplete. <a href="guide.html#guide-results">Understand scan results →</a></p></details>
+  <details><summary>Can I recover files from a locked Android phone?</summary><p>No. You need the owner’s permission, an unlocked device and authorized USB debugging. RecoverX can check accessible trash and shared storage. It cannot bypass a lock or recover permanently erased encrypted data. <a href="guide.html#guide-android">Android setup →</a></p></details>
+ </section>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><img src="site/logo.svg" width="26" alt="">Recover<span>X</span></a><a href="https://github.com/dubeycode/recover_X/releases">Releases ↗</a><a href="https://github.com/dubeycode/recover_X">GitHub ↗</a></footer>
+</body>
+</html>

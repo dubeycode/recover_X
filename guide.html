@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Using RecoverX — Visual user guide</title>
+<meta name="description" content="Follow illustrated instructions for RecoverX on Windows, from setting up a case to exporting files from a disk image or Android phone.">
+<link rel="icon" href="site/logo.svg">
+<link rel="preload" href="site/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site/style.css">
+<script defer src="site/guide.js"></script>
+<link rel="stylesheet" href="site/guide.css">
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.5 4.7 18.5 5 18.5 5c.7 1.7.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.5 5.8.5.4.9 1.1.9 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .8"/></symbol>
+</svg>
+<header><div class="wrap bar">
+ <a class="brand" href="index.html#top"><img src="site/logo.svg" width="31" height="31" alt="">Recover<span>X</span></a>
+ <nav><a href="index.html#features">Features</a><a href="index.html#how">How it works</a><a href="#overview" aria-current="page">Guide</a><a href="index.html#faq">FAQ</a></nav>
+ <div class="actions"><a class="git" href="https://github.com/dubeycode/recover_X"><svg><use href="#github"/></svg>GitHub</a>
+ <a class="btn dark" href="index.html#install"><svg><use href="#download"/></svg>Download</a></div>
+</div></header>
+
+<main class="wrap">
+<aside><button class="menu" aria-expanded="false" aria-controls="topics">Guide topics</button><div id="topics"><label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Search the guide" aria-label="Search the guide"></label><a href="#overview">Overview</a><div class="group"><h2>Getting started</h2><a href="#guide-setup">Install RecoverX</a><a href="#guide-screens">App tour</a><a href="#guide-limits">What’s possible</a></div><div class="group"><h2>Recovery</h2><a href="#guide-card">SD cards & USB drives</a><a href="#guide-android">Android phones</a><a href="#guide-results">Scan results</a><a href="#guide-storage">Saved files</a><a href="#guide-reports">Create a report</a></div><div class="group"><h2>Reference</h2><a href="#guide-settings">Settings</a><a href="#guide-help">Troubleshooting</a></div><div class="group"><h2>Developers</h2><a href="#guide-start">Run from source</a><a href="#guide-developers">Tests & project layout</a></div><p hidden>No matches. Try “scan” or “phone”.</p></div>
+</aside><div class="content">
+<article id="overview">
+<div class="label">User guide · v0.6.1</div>
+<h1>Using Recover<span>X.</span></h1>
+<p>Start with a task or explore the app below. Each walkthrough shows where to click and what to check before saving your files.</p>
+<div class="choices"><a href="#guide-setup"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Install RecoverX</a><a href="#guide-card"><svg viewBox="0 0 24 24"><path d="M5 21V8l5-5h9v18zM10 8v3m3-5v5m3-5v5"/></svg>SD cards & USB drives</a><a href="#guide-android"><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 5h4m-3 14h2"/></svg>Android phones</a></div>
+<div class="tour"><h2>Inside RecoverX</h2>
+<div class="tabs" aria-label="Screenshot gallery"><button aria-pressed="true">Dashboard</button><button aria-pressed="false">SD card</button><button aria-pressed="false">Results</button></div></div>
+<figure><a href="site/screens/dashboard.png" aria-label="Enlarge screenshot of Dashboard with a sample case and four scan results"><img src="site/screens/dashboard.png" loading="lazy" alt="Dashboard with a sample case and four scan results"><span aria-hidden="true">⤢</span></a><figcaption>Dashboard with a sample case and four scan results</figcaption></figure>
+<figure><a href="site/screens/sd.png" aria-label="Enlarge screenshot of SD Card Recovery with a synthetic disk image"><img src="site/screens/sd.png" loading="lazy" alt="SD Card Recovery with a synthetic disk image"><span aria-hidden="true">⤢</span></a><figcaption>SD Card Recovery with a synthetic disk image</figcaption></figure>
+<figure><a href="site/screens/results.png" aria-label="Enlarge screenshot of Recovery Results after a sample Quick Scan"><img src="site/screens/results.png" loading="lazy" alt="Recovery Results after a sample Quick Scan"><span aria-hidden="true">⤢</span></a><figcaption>Recovery Results after a sample Quick Scan</figcaption></figure>
+</article>
+<article id="guide-setup"><div class="label">Getting started · v0.6.1</div><h1>Install RecoverX</h1><div class="reading"><p>You need <strong>Windows 10 or 11 (64-bit)</strong>. Administrator rights are not needed.</p>
+<p><strong>Portable version (recommended):</strong> download it from <a href="index.html#install">the download section</a>, right-click <code>RecoverX-&lt;version&gt;-portable.zip</code>, choose <em>Extract All</em>, and double-click
+<code>RecoverX.cmd</code> in the extracted folder. Python and all libraries are inside, so skip 2.1, 2.2 and section 3. If the
+window does not appear, run <code>Check RecoverX.cmd</code>. The steps below are for running from source.</p>
+<h3>2.1 Python 3.12</h3>
+<p>If Python is not installed, open <strong>PowerShell</strong> and run:</p>
+<pre><code class="language-powershell">winget install --id Python.Python.3.12 --scope user
+</code></pre>
+<h3>2.2 RecoverX and its libraries</h3>
+<pre><code class="language-powershell">git clone --branch v0.6.1 https://github.com/dubeycode/recover_X.git
+cd recover_X
+&amp; &quot;$env:LOCALAPPDATA\Programs\Python\Python312\python.exe&quot; -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+</code></pre>
+<p>This installs <strong>PySide6</strong> (the window/interface) and <strong>Pillow</strong> (checks images). It only needs to be done once.</p>
+<h3>2.3 Android Platform-Tools (only for phones)</h3>
+<p>Needed only for Workflow B. Open <strong>Android Devices</strong> and click <strong>Set up phone connection</strong>. After you accept Google's
+terms, RecoverX downloads <code>adb</code> (8 MB, once) from Google and checks it. Without internet on that computer, download the
+ZIP elsewhere (RecoverX shows the address) and click <strong>Use a downloaded ZIP…</strong>.</p>
+<p>If you already have <code>adb</code>, nothing is downloaded. RecoverX looks for it in this order:</p>
+<ol>
+<li>The path set in <strong>Settings → adb.exe path</strong></li>
+<li><code>D:\recover_X\tools\adb.exe</code></li>
+<li>Your <code>PATH</code></li>
+<li><code>%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe</code> (Android Studio's default; found on this computer)</li>
+<li><code>%LOCALAPPDATA%\RecoverX\platform-tools\</code> (set up by RecoverX)</li>
+</ol>
+</div>
+</article>
+
+<article id="guide-screens"><div class="label">Getting started · v0.6.1</div><h1>Find your way around the app</h1><div class="reading">
+<figure><a href="site/screens/dashboard.png" aria-label="Enlarge screenshot of Dashboard with a sample case and four scan results"><img src="site/screens/dashboard.png" loading="lazy" alt="Dashboard with a sample case and four scan results"><span aria-hidden="true">⤢</span></a><figcaption>Dashboard with a sample case and four scan results</figcaption></figure><p>The menu on the left has these screens. The bar at the top always shows the <strong>active case</strong>.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>Use it to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Dashboard</strong></td>
+<td>See totals (cases, scans, files found, validated, exported), recent activity and system status (Python, ADB found?, data folder). <em>Check connected devices</em> counts authorized phones.</td>
+</tr>
+<tr>
+<td><strong>How Was Data Lost?</strong></td>
+<td>Click what happened (accidental deletion, water damage, broken screen, factory reset, formatted SD card, …). It shows an honest outlook, what RecoverX can do, what no tool can do, what to do right now, and buttons that open the right screen. The outlook is general guidance, not a measurement of your device.</td>
+</tr>
+<tr>
+<td><strong>Cases &amp; New Recovery</strong></td>
+<td>Create a case and record who authorized the work. Pick the <strong>active case</strong>. Close finished cases.</td>
+</tr>
+<tr>
+<td><strong>Android Devices</strong></td>
+<td>Detect phones, read phone details, copy folders (<strong>Current files</strong> tab), recover recently deleted files (<strong>Recently deleted</strong> tab), find previews of deleted photos checked against the gallery (<strong>Deleted photo search</strong> tab) and see what the phone allows (<strong>Device analysis</strong> tab).</td>
+</tr>
+<tr>
+<td><strong>SD Card Recovery</strong></td>
+<td>Add a disk image, see its hash/layout/feasibility, run <strong>Device analysis</strong>, <strong>Quick Scan</strong> and <strong>Deep Scan</strong>.</td>
+</tr>
+<tr>
+<td><strong>Backup Analyzer (planned)</strong></td>
+<td>Not built yet. The page says so.</td>
+</tr>
+<tr>
+<td><strong>Recovery Results</strong></td>
+<td>See every file found by an SD card scan with its recovery ID, original name, method, allocation, status and confidence; filter, preview, tick and export.</td>
+</tr>
+<tr>
+<td><strong>Recovery History</strong></td>
+<td>All scans ever run (double-click one to open its results) and the history log of the active case.</td>
+</tr>
+<tr>
+<td><strong>Reports</strong></td>
+<td>Create HTML / PDF / CSV reports for the active case and see earlier reports.</td>
+</tr>
+<tr>
+<td><strong>Settings</strong></td>
+<td>Operator name, adb path, size limits, same-drive export option.</td>
+</tr>
+<tr>
+<td><strong>About RecoverX</strong></td>
+<td>Version, what is implemented, known limitations.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Rule:</strong> every scan, export or phone action needs an <strong>active case with recorded authorization</strong>. If there is none, RecoverX asks you to create or select one.</p>
+</div>
+</article>
+
+<article id="guide-limits"><div class="label">Getting started · v0.6.1</div><h1>Capabilities and limits</h1><div class="reading">
+<figure><a href="site/screens/scenarios.png" aria-label="Enlarge screenshot of How Was Data Lost? Choose a situation to see your options."><img src="site/screens/scenarios.png" loading="lazy" alt="How Was Data Lost? Choose a situation to see your options."><span aria-hidden="true">⤢</span></a><figcaption>How Was Data Lost? Choose a situation to see your options.</figcaption></figure><div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>RecoverX <strong>can</strong></th>
+<th>RecoverX <strong>cannot</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recover <strong>recently deleted</strong> phone files that are still in Android's trash (&quot;Recently deleted&quot;, about 30 days) or an app's recycle bin (WhatsApp, MIUI, Samsung, Huawei galleries…), with original names</td>
+<td>Recover files <strong>permanently</strong> deleted from a phone's <strong>internal</strong> storage: trash emptied, older than about 30 days, or deleted without a trash (Android encryption prevents this, for every tool)</td>
+</tr>
+<tr>
+<td>Find deleted <strong>JPEG, PNG and PDF</strong> files in a disk image of an SD card / USB drive</td>
+<td>Recover deleted files from app-private storage (<code>Android/data</code>, <code>/data/data</code>)</td>
+</tr>
+<tr>
+<td>Check each found file and label it (validated, corrupted, incomplete…)</td>
+<td>Unlock a phone, bypass a PIN/password, or break encryption</td>
+</tr>
+<tr>
+<td>Copy chosen folders (DCIM, Pictures, Documents, Download…) from a phone with USB debugging allowed</td>
+<td>Recover files that were overwritten, TRIMmed or securely erased</td>
+</tr>
+<tr>
+<td>Hash every source and exported file (SHA-256)</td>
+<td>Rebuild files that are split into pieces on the card (fragmented)</td>
+</tr>
+<tr>
+<td>Produce HTML, PDF and CSV reports</td>
+<td>Read NTFS or F2FS file names (planned)</td>
+</tr>
+<tr>
+<td>Keep a permanent history of every action</td>
+<td>Recover GIF, WebP, BMP files (planned)</td>
+</tr>
+<tr>
+<td>Recover original <strong>file names and folders</strong> of deleted files on FAT/exFAT/ext4 cards; videos (MP4/MOV), audio (WAV), Word/Excel/PowerPoint/ZIP</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td>Read a card directly; you must make an image file first</td>
+</tr>
+<tr>
+<td></td>
+<td>Analyze phone backups (planned)</td>
+</tr>
+</tbody>
+</table></div>
+<p>RecoverX never shows a &quot;recovery percentage&quot;. It tells you what it found and how each file was checked.</p>
+</div>
+</article>
+
+<article id="guide-card"><div class="label">Recovery · v0.6.1</div><h1>Recover files from an SD card or USB drive</h1><div class="reading"><h3>Step 1 – Protect the card and make an image</h3>
+<ol>
+<li><strong>Stop using the card immediately.</strong> Every new photo or file can overwrite deleted data.</li>
+<li>Make a <strong>raw disk image</strong> (<code>.img</code>, <code>.dd</code>, <code>.raw</code> or <code>.bin</code>) of the whole card with a dedicated imaging tool
+(for example FTK Imager → <em>Create Disk Image</em> → <em>Raw (dd)</em>, or <code>dd</code> on Linux).</li>
+<li>Save the image on your computer, <strong>not</strong> on the card.</li>
+<li>Keep the original card safe.</li>
+</ol>
+<blockquote>
+<p>RecoverX refuses direct device paths like <code>\\.\PhysicalDrive1</code> on purpose: working from an image protects the original card.
+E01, VHDX, VMDK, QCOW2, ZIP and 7z files are recognised and flagged. Convert them to a raw image first.</p>
+</blockquote>
+<h3>Step 2 – Create a case</h3>
+<figure><a href="site/screens/cases.png" aria-label="Enlarge screenshot of Cases &amp; New Recovery with an example case"><img src="site/screens/cases.png" loading="lazy" alt="Cases &amp; New Recovery with an example case"><span aria-hidden="true">⤢</span></a><figcaption>Cases &amp; New Recovery with an example case</figcaption></figure>
+<p><strong>Cases &amp; New Recovery</strong> → fill in:</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer reference *</td>
+<td><code>Ticket 1042 – R. Sharma</code></td>
+</tr>
+<tr>
+<td>Device / media</td>
+<td><code>SanDisk 32 GB microSD</code></td>
+</tr>
+<tr>
+<td>Authorized by *</td>
+<td>name of the owner</td>
+</tr>
+<tr>
+<td>Authorized scope *</td>
+<td><code>Recover photos from the SD card only</code></td>
+</tr>
+<tr>
+<td>Operator notes</td>
+<td>anything useful</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tick the confirmation box → <strong>Create case and make active</strong>. A case number like <code>RX-20261207-0001</code> is created.
+Never enter PINs or passwords. RecoverX does not need them.</p>
+<h3>Step 3 – Add the image</h3>
+<p><strong>SD Card Recovery</strong> → <strong>Add disk image…</strong> → select the image file. RecoverX then (in the background):</p>
+<ul>
+<li>opens it <strong>read-only</strong>,</li>
+<li>calculates its <strong>SHA-256</strong> hash (progress is shown; large images take time),</li>
+<li>finds the partition table (MBR / GPT / none) and file system (FAT32, exFAT, NTFS, ext, F2FS),</li>
+<li>samples the data and gives a <strong>feasibility</strong> label with reasons:</li>
+</ul>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Favorable conditions</td>
+<td>File system found and data looks normal (not blank, not encrypted)</td>
+</tr>
+<tr>
+<td>Possible with limitations</td>
+<td>Recovery may work; read the reasons</td>
+</tr>
+<tr>
+<td>Low feasibility</td>
+<td>Card looks wiped/blank or encrypted</td>
+</tr>
+<tr>
+<td>Not technically accessible</td>
+<td>File is a container (e.g. E01), not a raw image</td>
+</tr>
+<tr>
+<td>Insufficient evidence</td>
+<td>Image is empty</td>
+</tr>
+</tbody>
+</table></div>
+<p>You can add several images to one case. Choose one in the drop-down list.</p>
+<h3>Step 4 – Analyze and scan</h3>
+<figure><a href="site/screens/sd.png" aria-label="Enlarge screenshot of Choose Quick Scan or Deep Scan for the selected image."><img src="site/screens/sd.png" loading="lazy" alt="Choose Quick Scan or Deep Scan for the selected image."><span aria-hidden="true">⤢</span></a><figcaption>Choose Quick Scan or Deep Scan for the selected image.</figcaption></figure>
+<ol>
+<li><strong>Device analysis</strong> (recommended first): lists the partitions and filesystems, how much space is allocated, free,
+metadata or without an allocation map, and which methods work on this image and why.</li>
+<li><strong>Quick Scan</strong>: reads the card's filesystem for <strong>deleted</strong> files – original name and folder (when the filesystem
+proves it), dates, size – checks whether their space was reused, and validates the content. Existing files are
+counted but never listed. Fast (seconds).</li>
+<li><strong>Deep Scan</strong>: tick the file types (JPEG, PNG, PDF, ZIP / Office, MP4 / MOV, WAV) and click <strong>Deep Scan</strong>. It
+reads only the <strong>free space</strong> byte by byte and finds files even when the filesystem has forgotten them. Tick
+<strong>Also search space without an allocation map</strong> only for cards RecoverX cannot read (e.g. NTFS) – results there
+may be files that still exist and are labelled so.</li>
+<li>Watch the progress bar and the live list (recovery ID, name, method, allocation, status, confidence).
+<strong>Pause</strong> stops reading until you click <strong>Resume</strong>. <strong>Cancel</strong> stops safely; results found so far are kept.</li>
+<li><strong>Continue scan</strong> appears after a Deep Scan was cancelled, or was interrupted because RecoverX or the computer stopped.
+It goes on where the scan ended and keeps the earlier results. It needs the unchanged image, the same settings and
+the same RecoverX version.</li>
+</ol>
+<p>Use both: Quick Scan gives names, Deep Scan finds what Quick Scan cannot (e.g. on ext4, or when the entry was wiped).</p>
+<h3>Step 5 – Review results</h3>
+<figure><a href="site/screens/results.png" aria-label="Enlarge screenshot of Four sample files found by Quick Scan"><img src="site/screens/results.png" loading="lazy" alt="Four sample files found by Quick Scan"><span aria-hidden="true">⤢</span></a><figcaption>Four sample files found by Quick Scan</figcaption></figure>
+<p>Click <strong>View results →</strong> (or open <strong>Recovery Results</strong>).</p>
+<ul>
+<li><strong>Scan</strong> box: choose which scan to show (Quick Scan, Deep Scan or an older v0.3 carving scan). <strong>Show</strong> box: filter
+by recovery status.</li>
+<li>Click a row to see all details: recovery ID, original name/path or generated name, storage source, byte offset,
+method, allocation, layout, validation, status, confidence, complete/partial, failure reason, times and SHA-256.</li>
+<li><strong>Complete: unknown</strong> is normal for photos, videos and PDFs. These formats contain no checksum, so nobody can prove that
+every byte is right. Look at important files yourself. PNG, ZIP and Office files can be proven complete.</li>
+<li><strong>Show preview</strong> shows a small picture (JPEG/PNG only). Previews appear only when you click, to protect privacy.</li>
+</ul>
+<h3>Step 6 – Export</h3>
+<ol>
+<li>Tick files, or use <strong>Select recoverable</strong> (recoverable, has content, not a duplicate), <strong>Select all</strong> or <strong>Clear</strong>.
+Results without content (metadata only, overwritten) cannot be exported; the export message says why.
+Files are saved under their <strong>original name</strong> when the filesystem proved it, otherwise under the recovery ID.</li>
+<li>Click <strong>Export checked…</strong> and choose a folder <strong>on a different drive</strong> than the image.</li>
+<li>RecoverX creates a new folder, writes each file, re-hashes it and compares it with the hash from the scan.
+If the image changed since the scan, that file is refused.</li>
+<li>A message shows how many files were exported and where.</li>
+</ol>
+<p>Export rules:</p>
+<ul>
+<li>The destination must be on another drive (you can allow the same drive in <strong>Settings</strong>).</li>
+<li>Exporting into the image's own folder is always refused.</li>
+<li>Existing files are never overwritten.</li>
+</ul>
+</div>
+</article>
+
+<article id="guide-android"><div class="label">Recovery · v0.6.1</div><h1>Copy and recover Android files</h1><div class="reading"><blockquote>
+<p>This copies files that <strong>currently exist</strong> in the phone's shared storage, and recovers <strong>recently deleted</strong> files that the phone still keeps in a trash (step 4). Files deleted <strong>permanently</strong> from internal storage cannot be recovered by any tool. If they matter, check the phone's SD card (Workflow A), the owner's Google Photos trash / cloud backups, or other owner backups.</p>
+</blockquote>
+<h3>Step 1 – Prepare the phone</h3>
+<ol>
+<li>On the phone: <em>Settings → About phone</em> → tap <strong>Build number</strong> 7 times to enable Developer options.</li>
+<li><em>Settings → Developer options</em> → turn on <strong>USB debugging</strong>.</li>
+<li>Connect the phone with a USB cable. Unlock it.</li>
+<li>When the phone asks <strong>&quot;Allow USB debugging?&quot;</strong>, tick <strong>Always allow from this computer</strong> and tap <strong>Allow</strong>.</li>
+</ol>
+<p><strong>No USB debugging, or a broken screen?</strong> Click <strong>No USB debugging? Broken screen?</strong> on the Android page. In short:</p>
+<ul>
+<li>Files still on the phone can be copied in Windows File Explorer with the phone's <strong>File transfer</strong> mode, without
+RecoverX. The deleted-file searches need USB debugging.</li>
+<li>Broken screen: look for a backup at photos.google.com first, and do not restart a phone that still runs. A computer
+that was allowed before still works. If only touch is dead, a USB mouse on an OTG adapter helps. If USB debugging was
+never allowed and the screen is dead, the screen must be replaced; no program can switch debugging on from outside.</li>
+</ul>
+<h3>Step 2 – Detect and read the phone</h3>
+<figure><a href="site/screens/android.png" aria-label="Enlarge screenshot of Android Devices before connecting a phone"><img src="site/screens/android.png" loading="lazy" alt="Android Devices before connecting a phone"><span aria-hidden="true">⤢</span></a><figcaption>Android Devices before connecting a phone</figcaption></figure>
+<ol>
+<li>Make sure the correct <strong>case is active</strong>.</li>
+<li><strong>Android Devices</strong> → <strong>Refresh devices</strong>. The state column shows:</li>
+</ol>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authorized</td>
+<td>Ready</td>
+</tr>
+<tr>
+<td>Unauthorized</td>
+<td>Accept the USB-debugging prompt on the phone, then Refresh</td>
+</tr>
+<tr>
+<td>Offline</td>
+<td>Reconnect the cable, then Refresh</td>
+</tr>
+<tr>
+<td>No permissions</td>
+<td>USB driver problem; install the phone maker's USB driver</td>
+</tr>
+<tr>
+<td>Recovery / Sideload / Bootloader</td>
+<td>Restart the phone normally</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="3">
+<li>Select the phone → <strong>Read device info</strong>: maker, model, Android version, security patch, serial and storage use.
+This is recorded in the case.</li>
+</ol>
+<h3>Step 3 – Copy current files</h3>
+<ol>
+<li>Open the <strong>Current files</strong> tab. <strong>Load folders</strong>: the folders in <code>/sdcard</code> are listed (DCIM, Pictures, Documents, Download, …).</li>
+<li>Tick the folders you need. The <code>Android</code> folder is greyed out because it contains app-private areas
+(<code>Android/data</code>, <code>Android/obb</code>). Tick <strong><code>/sdcard/Android/media</code></strong> instead: it holds WhatsApp, Telegram and other
+app photos, videos and documents.</li>
+<li>Files are saved on this PC in <code>Documents\RecoverX</code> (shown next to <strong>Save to:</strong>). To use another folder, click <strong>Choose destination…</strong> first.</li>
+<li><strong>Export selected folders</strong>. Progress appears in the log box. <strong>Cancel</strong> stops the copy; files already copied stay.</li>
+<li>Every copied file is hashed and listed in <code>manifest.csv</code>.</li>
+</ol>
+<h3>Step 4 – Recover recently deleted files</h3>
+<p>When a file is deleted on Android 11 or newer through the gallery, Google Photos or Files by Google, the phone keeps
+it hidden in the same folder for about 30 days (&quot;Recently deleted&quot;). Some apps keep their own recycle bin
+(WhatsApp <code>.trash</code>, MIUI Gallery, Samsung Gallery, Huawei Gallery). RecoverX finds these and copies them with their
+original names. The phone is only read; nothing on it is changed.</p>
+<ol>
+<li>Open the <strong>Recently deleted</strong> tab → <strong>Find deleted items</strong>.</li>
+<li>The list shows each item's original name, size, <strong>the date Android will erase it</strong> (orange = 3 days or less left),
+who kept it (Android trash or an app recycle bin) and the folder it was deleted from.</li>
+<li>All items are ticked. Untick what you don't need, or use <strong>Select all</strong> / <strong>Clear</strong>.</li>
+<li><strong>Recover checked items</strong> (saved in <code>Documents\RecoverX</code> unless you chose another folder).</li>
+<li>The files are copied with their original names, hashed and listed in <code>manifest.csv</code>
+(phone path, original name, SHA-256, date Android would erase it).</li>
+</ol>
+<p>If nothing is found, the phone holds no deleted files any more: they were deleted permanently, the trash was emptied,
+or the 30 days passed. Advise the owner to check the Google Photos trash (photos.google.com → Trash, kept 60 days),
+cloud backups or the SD card.</p>
+<blockquote>
+<p><strong>Act quickly.</strong> Android erases trashed files automatically when their date passes. Recover them first, before
+copying large folders.</p>
+</blockquote>
+<h3>Step 5 – Deleted photo search</h3>
+<p>Android, gallery apps and chat apps keep files a deleted photo can leave behind: the trash, recycle bins, small
+preview copies (thumbnails) and hidden image caches. The search reads them <strong>and compares every image with the
+phone's gallery</strong>, so photos the owner still has are not presented as deleted.</p>
+<ol>
+<li>Open the <strong>Deleted photo search</strong> tab → <strong>Search phone</strong>. The copies are saved on this PC in <code>Documents\RecoverX</code> unless you chose another folder with <strong>Choose destination…</strong> – no window opens.</li>
+<li>RecoverX reads the gallery list, searches shared storage, copies the candidates read-only and sorts them:
+<ul>
+<li><strong>Deleted (with evidence)</strong> – shown by default: trash / recycle-bin copies (full files), and previews whose
+photo is <strong>no longer in the gallery</strong> (Android 10+ names each thumbnail after its photo's id, so this is exact).</li>
+<li><strong>Not in gallery (no proof of deletion)</strong> – e.g. WhatsApp statuses never saved; may never have been on the phone.</li>
+<li><strong>Still in gallery</strong> – copies of photos that still exist.
+The buttons <strong>Deleted · Not in gallery · In gallery · All</strong> above the pictures switch between these groups and
+show how many each holds; <strong>Deleted</strong> is selected first.</li>
+</ul>
+</li>
+<li>Click a picture to see its evidence, size, phone path and gallery check under the grid; double-click to open it,
+or <strong>Open results folder</strong>. The newest message is shown at the bottom; <strong>Log ▾</strong> shows all messages. <code>manifest.csv</code> lists every file with its evidence,
+phone path, gallery check and SHA-256.</li>
+</ol>
+<p>Be honest with the owner: previews are <strong>small</strong> (usually 100–500 pixels); the full-size photo cannot be rebuilt
+from them. App-private storage cannot be read over USB.</p>
+<h3>Step 5b – Device analysis (how deep can recovery go on this phone?)</h3>
+<p><strong>Device analysis</strong> tab → <strong>Analyze device</strong>. RecoverX asks the phone, read-only: who ADB runs as, SELinux mode,
+whether a <code>su</code> (root) binary exists, the filesystem of <code>/data</code>, the encryption type, the bootloader state, and it
+<strong>tries to read one block of the raw data partition</strong> (into <code>/dev/null</code>; nothing is written). On a normal phone the
+answer is <em>Permission denied</em> – the proof that no tool can run a raw Quick/Deep Scan of this phone over USB. With
+file-based encryption, even a raw image would hold only ciphertext for deleted files.</p>
+<h3>Step 6 – Finish</h3>
+<p>When you are done, turn <strong>USB debugging</strong> off on the phone (<em>Developer options</em>).</p>
+</div>
+</article>
+
+<article id="guide-results"><div class="label">Recovery · v0.6.1</div><h1>Understand scan results</h1><div class="reading">
+<figure><a href="site/screens/results.png" aria-label="Enlarge screenshot of Recovery Results with a sample photo selected"><img src="site/screens/results.png" loading="lazy" alt="Recovery Results with a sample photo selected"><span aria-hidden="true">⤢</span></a><figcaption>Recovery Results with a sample photo selected</figcaption></figure><h3>Validation status</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Validated</strong></td>
+<td>All checks passed (image fully decoded; PDF cross-reference found)</td>
+<td>Usually usable. Still not proof it is the original.</td>
+</tr>
+<tr>
+<td><strong>Partially valid</strong></td>
+<td>Readable but with defects (e.g. damaged extra chunk, PDF needs repair)</td>
+<td>Export; open in a viewer/repair tool.</td>
+</tr>
+<tr>
+<td><strong>Corrupted</strong></td>
+<td>End found, but structure or decoding failed</td>
+<td>Probably damaged or mixed with other data.</td>
+</tr>
+<tr>
+<td><strong>Incomplete</strong></td>
+<td>No end found: cut off, fragmented or overwritten</td>
+<td>Often only partly usable. If the detail says the length stops at the size limit, the extra bytes are unrelated data.</td>
+</tr>
+<tr>
+<td><strong>Not validated</strong></td>
+<td>Check skipped (e.g. too large to decode safely)</td>
+<td>Export and check manually.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Duplicate of</strong> shows that the file is byte-for-byte identical to an earlier one in the same scan.</p>
+<h3>Checks used per type</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>How the end is found</th>
+<th>How it is checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JPEG</td>
+<td>Follows the JPEG marker structure to End-of-Image (does not stop at embedded thumbnails)</td>
+<td>Full decode, plus a strict check that notices most damage. Data of another photo inside can go unnoticed.</td>
+</tr>
+<tr>
+<td>PNG</td>
+<td>Follows every chunk to IEND, verifying each chunk's CRC-32</td>
+<td>CRC of every chunk + full decode</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td><code>%%EOF</code>, including incremental updates and &quot;Fast Web View&quot; (linearized) files</td>
+<td><code>startxref</code> must point at a real cross-reference section. Page contents are <strong>not</strong> checked.</td>
+</tr>
+<tr>
+<td>ZIP, DOCX/XLSX/PPTX, ODT, EPUB (engine v0.4.0)</td>
+<td>Walks every member header and the central directory to the end record</td>
+<td>Every member is decompressed and its CRC-32 compared</td>
+</tr>
+<tr>
+<td>MP4 / MOV / 3GP (engine v0.4.0)</td>
+<td>Follows the top-level boxes; needs <code>moov</code> (index) and <code>mdat</code> (media)</td>
+<td>The index is parsed; every chunk offset must point inside the media data. Frames are <strong>not</strong> decoded.</td>
+</tr>
+<tr>
+<td>WAV (engine v0.4.0)</td>
+<td>Length from the RIFF header, chunks must add up</td>
+<td>Format must be sane; PCM files are opened with Python's <code>wave</code> module</td>
+</tr>
+<tr>
+<td>Text (engine v0.4.0, only for deleted files with a name like <code>.txt</code>)</td>
+<td>Size from the filesystem</td>
+<td>Must decode as text without NUL bytes – proves readability, not originality</td>
+</tr>
+</tbody>
+</table></div>
+<h3>What a hash (SHA-256) proves</h3>
+<p>A matching hash shows the bytes are <strong>identical</strong> to the bytes hashed earlier. It does <strong>not</strong> prove a file is complete, authentic or the original.</p>
+<h3>Names of recovered files</h3>
+<p>Carved files have generated names: <code>rx_s&lt;scan&gt;_&lt;offset&gt;.&lt;ext&gt;</code>, e.g. <code>rx_s3_00000004A000.jpg</code> = scan 3, found at offset 0x4A000 in the image.</p>
+<p>With the v0.4.0 engine, a deleted file keeps its <strong>original name</strong> only when the card's filesystem still proves it
+(e.g. the long-name checksum on FAT); otherwise it gets a recovery ID name such as <code>REC-12-00003.jpg</code>. A name that is
+only partly known (FAT deletes the first letter of short names) is shown in the details but never used as the file
+name.</p>
+<h3>Recovery status, confidence and allocation (engine v0.4.0)</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recovery status</td>
+<td><strong>Recoverable</strong> (content rebuilt and checked) · <strong>Partially recoverable</strong> (damaged, cut off or partly overwritten) · <strong>Metadata found</strong> (the filesystem remembers the file, but not where its content is – common on ext4) · <strong>Unrecoverable</strong> (space reused or wiped) · <strong>Not supported</strong> (content rebuilt, but RecoverX cannot check this type) · <strong>Backup available</strong> (phone trash/recycle bin)</td>
+</tr>
+<tr>
+<td>Confidence</td>
+<td><strong>High</strong> – checked, and the exact layout is known (or every byte is covered by the format's own checksums) · <strong>Medium</strong> – checked, but the file's pieces were assumed to be in order · <strong>Low</strong> – damaged or unchecked · <strong>None</strong> – no content</td>
+</tr>
+<tr>
+<td>Allocation</td>
+<td><strong>Unallocated</strong> – free space, nothing has overwritten it · <strong>Partly reused</strong> / <strong>Reused</strong> – other files now use that space · <strong>Unknown</strong> – the card's filesystem could not be read, so this might be a file that still exists</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+</article>
+
+<article id="guide-storage"><div class="label">Recovery · v0.6.1</div><h1>Find saved files</h1><div class="reading">
+<figure><a href="site/screens/history.png" aria-label="Enlarge screenshot of Recovery History lists earlier scans and case activity."><img src="site/screens/history.png" loading="lazy" alt="Recovery History lists earlier scans and case activity."><span aria-hidden="true">⤢</span></a><figcaption>Recovery History lists earlier scans and case activity.</figcaption></figure><h3>RecoverX's own data – <code>%LOCALAPPDATA%\RecoverX\</code></h3>
+<p>(Usually <code>C:\Users\&lt;you&gt;\AppData\Local\RecoverX\</code>. Open it from <strong>Settings → Open data folder</strong>.)</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database (cases, scans, findings, exports, reports, history log)</td>
+<td><code>recoverx.db</code></td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>config.json</code></td>
+</tr>
+<tr>
+<td>Program logs (JSON lines, rotated at 5 MB, 5 files kept)</td>
+<td><code>logs\recoverx.log.jsonl</code></td>
+</tr>
+<tr>
+<td>Reports (default)</td>
+<td><code>reports\</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Recovered file <strong>contents</strong> are never stored here. Only offsets, sizes, hashes and statuses are stored.
+To use a different data folder, set the environment variable <code>RECOVERX_DATA_DIR</code> before starting.</p>
+<h3>Exported recovered files (Workflow A)</h3>
+<pre><code>&lt;destination&gt;\RecoverX_&lt;case&gt;_&lt;date_time&gt;\
+    validated\        rx_s1_000000001000.jpg ...
+    partially_valid\  ...
+    corrupted\        ...
+    incomplete\       ...
+    manifest.csv      finding_id, file, file_type, source_offset, size, validation_status, sha256
+</code></pre>
+<h3>Exported phone files (Workflow B)</h3>
+<pre><code>&lt;destination&gt;\RecoverX_&lt;case&gt;_adb_&lt;date_time&gt;\
+    DCIM\ ...           (same structure as on the phone)
+    Documents\ ...
+    manifest.csv        device_folder, file, size, sha256
+</code></pre>
+<h3>Recovered recently deleted phone files (Workflow B, step 4)</h3>
+<pre><code>&lt;destination&gt;\RecoverX_&lt;case&gt;_deleted_&lt;date_time&gt;\
+    android_trash\     Download\Receipt.pdf, DCIM\Camera\IMG_….jpg   (original names, original folders)
+    app_recycle_bin\   Android\media\com.whatsapp\WhatsApp\.trash\…
+    manifest.csv        source, original_name, phone_path, file, size, sha256, android_erases_after_utc, modified_utc
+</code></pre>
+<p>If two deleted files had the same name in the same folder, the second gets <code>_1</code> added. Nothing is overwritten.</p>
+<h3>Reports (Workflow C)</h3>
+<pre><code>&lt;destination&gt;\RecoverX_Report_&lt;case&gt;_&lt;date_time&gt;\
+    &lt;case&gt;_report.html
+    &lt;case&gt;_report.pdf
+    findings.csv
+    exports.csv
+    audit_trail.csv
+</code></pre>
+<p>Each run creates a <strong>new</strong> folder. Nothing is overwritten.</p>
+</div>
+</article>
+
+<article id="guide-reports"><div class="label">Recovery · v0.6.1</div><h1>Create a report</h1><div class="reading">
+<figure><a href="site/screens/reports.png" aria-label="Enlarge screenshot of Reports for the active case"><img src="site/screens/reports.png" loading="lazy" alt="Reports for the active case"><span aria-hidden="true">⤢</span></a><figcaption>Reports for the active case</figcaption></figure><ol>
+<li>Make sure the correct <strong>case is active</strong>.</li>
+<li><strong>Reports</strong> → tick <strong>HTML</strong>, <strong>PDF</strong> and/or <strong>CSV</strong>.</li>
+<li>Optional: <strong>Choose folder…</strong> (default is <code>%LOCALAPPDATA%\RecoverX\reports</code>).</li>
+<li><strong>Generate report</strong>. Then <strong>Open last report folder</strong>.</li>
+</ol>
+<p>The report contains:</p>
+<ol>
+<li>Case and authorization (who authorized, scope, dates)</li>
+<li>Summary counts by status</li>
+<li><strong>Observed facts</strong> (hashes, scan results, exports) and, separately, <strong>Interpretation &amp; assumptions</strong></li>
+<li>Sources examined (path, size, SHA-256, partitions, file systems, feasibility with reasons)</li>
+<li>Scans (engine version, settings, status, bytes scanned, rejected hits)</li>
+<li>Findings (first 500 in HTML/PDF; the CSV has all of them)</li>
+<li>Exports with hashes</li>
+<li>Technical limitations</li>
+<li>The full history log of the case</li>
+</ol>
+<p>Closed cases can still be reported.</p>
+</div>
+</article>
+
+<article id="guide-settings"><div class="label">Reference · v0.6.1</div><h1>Settings</h1><div class="reading">
+<figure><a href="site/screens/settings.png" aria-label="Enlarge screenshot of Settings for scan limits and exports"><img src="site/screens/settings.png" loading="lazy" alt="Settings for scan limits and exports"><span aria-hidden="true">⤢</span></a><figcaption>Settings for scan limits and exports</figcaption></figure><div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operator name</td>
+<td>your Windows user name</td>
+<td>Recorded in the history log and reports</td>
+</tr>
+<tr>
+<td>adb.exe path</td>
+<td>empty (auto-detect)</td>
+<td>Set this if ADB is not found</td>
+</tr>
+<tr>
+<td>Scan chunk size</td>
+<td>8 MiB</td>
+<td>Data read per step; larger is slightly faster and uses more memory</td>
+</tr>
+<tr>
+<td>Max JPEG / PNG candidate size</td>
+<td>64 MiB</td>
+<td>A file without an end stops at this size</td>
+</tr>
+<tr>
+<td>Max PDF candidate size</td>
+<td>256 MiB</td>
+<td>Same for PDFs</td>
+</tr>
+<tr>
+<td>Max ZIP / Office candidate size</td>
+<td>512 MiB</td>
+<td>Same for ZIP and Office files</td>
+</tr>
+<tr>
+<td>Max MP4 / MOV candidate size</td>
+<td>2048 MiB</td>
+<td>Same for videos. A video without an index stops at 64 MiB</td>
+</tr>
+<tr>
+<td>Max WAV candidate size</td>
+<td>1024 MiB</td>
+<td>Same for WAV files</td>
+</tr>
+<tr>
+<td>PDF incremental-update look-ahead</td>
+<td>4 MiB</td>
+<td>How far after <code>%%EOF</code> to look for appended updates</td>
+</tr>
+<tr>
+<td>Max bytes decoded for validation/preview</td>
+<td>64 MiB</td>
+<td>Bigger images are checked at reduced size where possible, otherwise marked <em>Not validated</em></td>
+</tr>
+<tr>
+<td>Allow exporting to the same drive</td>
+<td>off</td>
+<td>Turn on only if you have one drive. Export into the image's folder stays blocked.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Click <strong>Save settings</strong>. Changes apply to new operations and are recorded in the history log.</p>
+</div>
+</article>
+
+<article id="guide-help"><div class="label">Reference · v0.6.1</div><h1>Troubleshooting</h1><div class="reading"><div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python</code> not recognised</td>
+<td>Use the full path: <code>.\.venv\Scripts\python.exe main.py</code></td>
+</tr>
+<tr>
+<td><code>ModuleNotFoundError: PySide6</code></td>
+<td>Run the install command in section 2.2</td>
+</tr>
+<tr>
+<td>&quot;One step is missing on this computer&quot;</td>
+<td>Android Devices → <strong>Set up phone connection</strong></td>
+</tr>
+<tr>
+<td>Phone not listed</td>
+<td>Check the cable (use a data cable), unlock the phone, enable USB debugging, try another USB port, click Refresh. If Windows shows the phone only as a file-transfer device, USB debugging is still off. If it is on and the phone still does not appear, install the phone maker's USB driver (Samsung USB Driver, Google USB Driver for Pixel).</td>
+</tr>
+<tr>
+<td>No &quot;Allow USB debugging?&quot; prompt</td>
+<td>Pull down the phone's notifications → tap the USB notification → choose <strong>File transfer</strong>, then reconnect</td>
+</tr>
+<tr>
+<td>A photo deleted in the phone's <strong>Gallery</strong> app is not in <strong>Recently deleted</strong></td>
+<td>Many gallery apps (Infinix, Tecno, itel, some Xiaomi and Samsung versions) keep their own recycle bin in private app storage that USB cannot read without root. On the phone: <em>Gallery → Recently deleted → Restore</em>, then copy it from the <strong>Current files</strong> tab. Photos deleted with Google Photos or Files by Google go to Android's trash and are found</td>
+</tr>
+<tr>
+<td><strong>Recovery Results</strong> is empty</td>
+<td>This screen lists files found by an <strong>SD Card Recovery</strong> scan only. Files copied or recovered from a phone are complete files and go straight to the folder you chose; the screen shows a link to each of those folders</td>
+</tr>
+<tr>
+<td><strong>Recently deleted</strong> finds nothing</td>
+<td>The phone holds no deleted files any more (deleted permanently, trash emptied, or older than about 30 days). Check the owner's Google Photos trash, cloud backups or SD card</td>
+</tr>
+<tr>
+<td>Phone shows <em>Unauthorized</em></td>
+<td>Accept the prompt on the phone. If none appears: <em>Developer options → Revoke USB debugging authorizations</em>, reconnect.</td>
+</tr>
+<tr>
+<td>&quot;No active case&quot; message</td>
+<td>Create or select a case in <strong>Cases &amp; New Recovery</strong></td>
+</tr>
+<tr>
+<td>&quot;Case not authorized&quot;</td>
+<td>The case is closed or has no recorded authorization. Create a new case.</td>
+</tr>
+<tr>
+<td>&quot;Destination is on the same drive&quot;</td>
+<td>Choose a folder on another drive, or allow it in <strong>Settings</strong></td>
+</tr>
+<tr>
+<td>&quot;Destination is inside the source image's folder&quot;</td>
+<td>Choose a different folder</td>
+</tr>
+<tr>
+<td>&quot;The image size (or content) differs from the registered source&quot;</td>
+<td>The image file changed. Add it again as a new source.</td>
+</tr>
+<tr>
+<td>&quot;Direct device access is not supported&quot;</td>
+<td>Make an image of the card first (section 5, step 1)</td>
+</tr>
+<tr>
+<td>Feasibility says <em>Not technically accessible</em></td>
+<td>The file is a container (E01, VHDX…). Convert to raw <code>.img</code>.</td>
+</tr>
+<tr>
+<td>Many <em>Incomplete</em> / <em>Corrupted</em> results</td>
+<td>Normal on heavily used, fragmented or partly overwritten cards</td>
+</tr>
+<tr>
+<td>Scan is slow</td>
+<td>Large images take time. Cancel is safe and keeps results. Use <strong>Pause</strong> or continue later. Speed is not yet measured on real multi-GB images.</td>
+</tr>
+<tr>
+<td>&quot;The path of the destination folder is … characters too long&quot;</td>
+<td>Windows limits path lengths. Choose a short folder such as <code>E:\R</code></td>
+</tr>
+<tr>
+<td>A scan is shown as interrupted</td>
+<td>RecoverX stopped during it. Use <strong>Continue scan</strong> for a Deep Scan</td>
+</tr>
+<tr>
+<td>Something failed unexpectedly</td>
+<td>Look in <code>%LOCALAPPDATA%\RecoverX\logs\recoverx.log.jsonl</code></td>
+</tr>
+</tbody>
+</table></div>
+</div>
+</article>
+
+<article id="guide-start"><div class="label">Developers · v0.6.1</div><h1>Start RecoverX from source</h1><div class="reading"><pre><code class="language-powershell">cd D:\recover_X  # Replace with your project folder
+.\.venv\Scripts\python.exe main.py
+</code></pre>
+<p>Quick check that everything is installed correctly (opens no window):</p>
+<pre><code class="language-powershell">.\.venv\Scripts\python.exe main.py --self-test
+</code></pre>
+<p>The self-test should report the installed version and confirm that the screens were constructed.</p>
+</div>
+</article>
+
+<article id="guide-developers"><div class="label">Developers · v0.6.1</div><h1>Developer tests and project layout</h1><div class="reading"><h3>Run tests</h3>
+<pre><code class="language-powershell">.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt   # once: test tools
+.\.venv\Scripts\python.exe -m pytest              # all tests
+.\.venv\Scripts\python.exe -m tools.poc_deleted_recovery D:\PoC_output   # proof of concept with files you can open
+.\.venv\Scripts\python.exe -m pytest -v tests\test_carver.py
+</code></pre>
+<p>All tests use generated (synthetic) data. They cover carving, validation, partition detection, feasibility, ADB parsing (simulated phone), case → scan → export, reports, history-log protection and a headless UI check.</p>
+<h3>Project layout</h3>
+<pre><code>main.py                 start the app (--self-test for a headless check)
+recoverx/
+  core/                 settings, errors, logging
+  sources/              read-only disk-image access
+  engines/allocation.py allocated / free / metadata map of an image
+  engines/carving/      JPEG / PNG / PDF / ZIP-Office / MP4-MOV / WAV carving
+  engines/filesystem/   partitions; FAT, exFAT, ext4 parsers (live and deleted records)
+  engines/recovery/     Quick Scan, Deep Scan, existing-file listing, validation of rebuilt files, Device Analysis
+  validation/           validators, statuses, duplicate detection
+  analysis/             feasibility labels
+  adb/                  Android device detection and folder export
+  database/             SQLite schema and access
+  services/             case, scan, export, android, report logic (used by the UI)
+  security/             authorization checks
+  native/               loader for the optional C++ module
+  reporting/            report model, HTML, PDF, CSV
+  ui/                   windows and screens
+tests/                  automated tests (incl. test_poc_deleted_recovery.py, the proof of concept)
+tools/                  developer tools: synthetic disk images, proof-of-concept runner
+native/cpp/             source of the optional C++ module
+docs/                   ARCHITECTURE.md (design, roadmap, status), RECOVERY_ENGINE.md (recovery engine, audit,
+                        proof), USER_GUIDE.md (this file)
+</code></pre>
+</div>
+</article>
+<div class="pager"></div></div>
+</main>
+<dialog aria-label="Full size screenshot"><button autofocus aria-label="Close screenshot">×</button><div><img alt=""></div></dialog>
+<footer class="wrap"><a class="brand" href="index.html#top"><img src="site/logo.svg" width="26" alt="">Recover<span>X</span></a><a href="https://github.com/dubeycode/recover_X/releases">Releases ↗</a><a href="https://github.com/dubeycode/recover_X">GitHub ↗</a></footer>
+</body>
+</html>
